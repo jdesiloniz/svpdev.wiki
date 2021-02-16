@@ -149,6 +149,8 @@ loc_FC38:
 
 A collection of small routines that can be called from other parts of the code. These include pre-defined data fills to/from IRAM and common mathematical operations.
 
+_Note: to be disassembled soon._
+
 ### Static data
 
 A sine table can be found at address 0xFEE1.
