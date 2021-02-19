@@ -873,7 +873,10 @@ loc_FEC7:   # This routine simply fills an area (starting from the current addre
 
 ### Static data
 
-A 256-word sized sine table can be found at address 0xFEE3:
+A 256-word sized sine table can be found at address 0xFEE3. Here's a trace of the data:
+
+![sine_part_1](https://raw.githubusercontent.com/jdesiloniz/svpdev/master/img/svp_sine_table_1.jpg)
+![sine_part_2](https://raw.githubusercontent.com/jdesiloniz/svpdev/master/img/svp_sine_table_2.jpg)
 
 ```
 loc_FEE3_sine_table:
