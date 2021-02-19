@@ -11,6 +11,8 @@ ldi a, 0xFC08   # initial address for boot-up code
 ld x, (a)       # reading first word and store it in register X
 ```
 
+The actual code that allowed me to find this internal ROM can be found [here](https://github.com/jdesiloniz/svpdev/tree/master/samples/SVP_mem_reader).
+
 Reads from the **external memory space** in that area should yield the actual contents in the ROM chip from the cartridge (Note: _I still need to verify this myself_).
 
 ## Interrupt vectors
