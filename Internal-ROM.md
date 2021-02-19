@@ -32,6 +32,8 @@ Notice that the latter three are stored in IRAM (Instruction RAM) space. The opc
 
 This section contains a full description of the internal ROM inside the SVP, and tries to explain with some detail what each part of the code does. If you want to access the complete disassembly you can find it [here](https://gist.github.com/jdesiloniz/52226c86d55718a10d900c596c4a6be0).
 
+Labels have been added to important memory locations (i.e.: start of routines, areas referenced by other code, etc...).
+
 The Internal ROM contains multiple sections. They can be described as follows:
 
 ### Interrupt handling and boot-up process
