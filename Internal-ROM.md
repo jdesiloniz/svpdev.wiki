@@ -356,8 +356,8 @@ loc_FCDE:   andi 0x00
             ld (r3|00), a       # negate result of (TH + RL) and TL
             ld (r3|01), ext7
                 # So at the end of all this, if I didn't lost myself here:
-                # r3|00 = ((opAL * opBL) >> 8) + (((opAL * opBH) + (opAH * opBL)) << 8) - we keep the lower 16 bits 
-                # r3|01 = ((opAL * opBL)) << 8 - we keep the higher 16 bits
+                # r3|00 = ((opAL * opBL) >> 16) + (((opAL * opBH) + (opAH * opBL)) << 16) - we keep the lower 16 bits 
+                # r3|01 = ((opAL * opBL)) << 16 - we keep the higher 16 bits
                 #
                 # In my mind this could be a 16.16 fixed-point number multiplication routine, taking into account
                 # possible overflows from signed numbers.
