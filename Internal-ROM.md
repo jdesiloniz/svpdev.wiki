@@ -1186,3 +1186,11 @@ interrupt_vector_int2:
 * **INT0**: at 0xFFFD
 * **INT1**: at 0xFFFE
 * **INT2**: at 0xFFFF
+
+## SHA-1 hash
+
+The hash for the set of code inside the SVP chip (taken from 0xFC00-0xFFFF) is as follows:
+
+```
+0b951ea9c6094b3c34e4f0b64d031c75c237564f
+```
