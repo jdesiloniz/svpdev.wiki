@@ -275,7 +275,7 @@ loc_FC97:   add a, (r7|00)
             ld ext7, (r3|01)
             ld pc, (r6+!)           # RET!
 
-loc_FC9C:   # Possibly this is a routine to perform 16.16 fixed-point number multiplication, accounting for overflow in negative cases,
+loc_FC9C:   # Possibly this is a routine to perform 8.24 fixed-point number multiplication, accounting for overflow in negative cases,
             # See more details at the end of it. (still speculation from my side). Operands are in R7 stack (r7|00-01 / r7|10-11)
             # HEAVILY used in sine calculations using the sine table at the end of this code.
             andi 0x00
@@ -355,7 +355,7 @@ loc_FCDE:   andi 0x00
                 # r3|00 = ((opAL * opBL) >> 16) + (((opAL * opBH) + (opAH * opBL)) << 16) - we keep the lower 16 bits 
                 # r3|01 = ((opAL * opBL)) << 16 - we keep the higher 16 bits
                 #
-                # In my mind this could be a 16.16 fixed-point number multiplication routine, taking into account
+                # In my mind this could be a 8.24 fixed-point number multiplication routine, taking into account
                 # possible overflows from signed numbers.
             ld pc, (r6+!)       # RET!
 
@@ -479,6 +479,8 @@ loc_FD56:   andi 0xFF           # We don't want to overflow here.
 #### Math/trigonometric calculation routines disassembly
 
 Most of these seem intended to be called by game code.
+
+Note: considering the values of the sine/cosine table at the end of the internal ROM, the number system used for these functions would seem to be signed 8.24 fixed-point numbers (this is still unconfirmed).
 
 ```
 loc_FD5C:   # Performs multiple addition as well as a multiplication on operands in addresses
