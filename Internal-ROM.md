@@ -480,7 +480,7 @@ loc_FD56:   andi 0xFF           # We don't want to overflow here.
 
 Most of these seem intended to be called by game code.
 
-Note: considering the values of the sine/cosine table at the end of the internal ROM, the number system used for these functions would seem to be signed 8.24 fixed-point numbers (this is still unconfirmed).
+Note: considering the values of the sine/cosine table at the end of the internal ROM, the number system used for these functions would seem to be signed 8.24 fixed-point numbers (this is still unverified).
 
 ```
 loc_FD5C:   # Performs multiple addition as well as a multiplication on operands in addresses
