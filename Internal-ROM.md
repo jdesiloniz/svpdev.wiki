@@ -164,10 +164,8 @@ _Note_: I'm in no way an expert programmer with assembly, especially when it com
 
 ```
 loc_FC4B:   # IRAM fill routine. Takes a word from ROM - ((r7||00)) as an offset to IRAM. This offset also serves
-            # as a counter during the data write process. The written data is basically the offset itself, so
-            # it would serve as a way to fill an area of IRAM with subsequent values.
-            # Maybe meant to be used to create tilemaps?
-            #
+            # as a counter during the data write process. It's used to copy data from the internal program memory.
+            # Possibly intended for use to load dynamic code, but Virtua Racing provides its own routines for that.
             # Not used by other routines, meant to be called from game code.
 
             ld a, ((r7|00))
@@ -175,12 +173,10 @@ loc_FC4B:   # IRAM fill routine. Takes a word from ROM - ((r7||00)) as an offset
             ld ext6, a
             ld ext6, 081C      
             ld ext4, -              # Program writes against IRAM with autoincrement (offset in a)
-            ld a, ((r7|00))
-loc_FC53:   ld ext4, ((r7|00))
-            subi 0x01
-            bra n=0, 0xFC53         # We're looping backwards from the offset in ((r7||00)) back to 0.
-                                    # So this is an IRAM fill that writes subsequent values to it.
-                                    # Perhaps thought to create tilemaps? 
+            ld a, ((r7|00))         # First accessed word is considered the size of the area to copy.
+loc_FC53:   ld ext4, ((r7|00))      # After that, the pointer provided by r7||00 will autoincrement to
+            subi 0x01               # write the whole routine back to IRAM.
+            bra n=0, 0xFC53         # Write data until we reach 0.
             ld pc, (r6+!)           # RET!
             
             
