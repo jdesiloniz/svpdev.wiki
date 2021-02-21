@@ -513,6 +513,11 @@ loc_FD71:   ld (r1+!), a
 loc_FD79:   # Trigonometric calculations seem to be happening here. (r7|00) should contain an angle for the sine table.
             # r1 is used as a pointer for results.
             # Heavily used by other routines.
+            
+            # As mentioned by reddit user @tyfighter, this routine (and the one at 0xFDE8) could be intended to perform a 2D rotation matrix.
+            # The 2 iterations of the inner loop could be producing the new x' and y' coordinate components consecutively. 
+            # The 4 iterations of the outer loop could then be for transforming the coordinates of a 4 vertex quadrilateral.
+            # One subroutine is probably for clockwise rotation and the other for counterclockwise.
             ld -, (r6-)
             ld (r6), 0xFD7E
             bra always, 0xFD55  # Get sine value for the current angle, store in (r3|00)
