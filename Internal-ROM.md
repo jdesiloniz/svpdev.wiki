@@ -252,7 +252,7 @@ loc_FC85:   ld ext4, (r7|00)                # Writing to EXT4 from whatever is i
 
 #### Math basic subroutines disassembly
 
-Intended to be called by the trigonometry-related routines in the following section.
+Intended to be called by the trigonometry-related routines in the following section. The overall approach for these seems to assume fixed-point numbers, possibly 8.24 signed.
 
 ```
 loc_FC8A:   # (Presumably) Addition routine of two fixed-point numbers (arranged from r7|00 - r7|11)
@@ -481,6 +481,8 @@ loc_FD56:   andi 0xFF           # We don't want to overflow here.
 Most of these seem intended to be called by game code.
 
 Note: considering the values of the sine/cosine table at the end of the internal ROM, the number system used for these functions would seem to be signed 8.24 fixed-point numbers (this is still unverified).
+
+The main point of the code in this section is three functions that perform rotations of a point over one of the three axis.
 
 ```
 loc_FD5C:   # Performs multiple addition as well as a multiplication on operands in addresses
