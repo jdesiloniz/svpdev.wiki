@@ -516,10 +516,34 @@ loc_FD79:   # Trigonometric calculations seem to be happening here. (r7|00) shou
             # r1 is used as a pointer for results.
             # Heavily used by other routines.
             
-            # As mentioned by reddit user @tyfighter, this routine (and the one at 0xFDE8) could be intended to perform a 2D rotation matrix.
-            # The 2 iterations of the inner loop could be producing the new x' and y' coordinate components consecutively. 
-            # The 4 iterations of the outer loop could then be for transforming the coordinates of a 4 vertex quadrilateral.
-            # One subroutine is probably for clockwise rotation and the other for counterclockwise.
+            # Trigonometric calculations seem to be happening here. (r7|00) should contain an angle for the sine table.
+            # r1 is used as a pointer for results.
+            # Heavily used by other routines.
+
+            # This routine takes a list of four vertices (as pairs of two words each, first the y coordinate, and later the x),
+            # pointed by r1. Not sure why but the routine expects r1 to be pointing two positions before the actual first coord.
+            # Also it'll add a two-words gap between each result.
+
+            # The routine works by first placing into memory the following values:
+            # A[0x08]: cos(a) - high word
+            # A[0x09]: cos(a) - low word
+            # A[0x0A]: sin(a) - high word
+            # A[0x0B]: sin(a) - low word
+            # A[0x0C]: -sin(a) - high word
+            # A[0x0D]: -sin(a) - low word
+            # A[0x0E]: cos(a) - high word
+            # A[0x0F]: cos(a) - low word
+            # (notice how sin/cos values are two word each, while the table only contains one per angle. References to the multiplier
+            # in the routine adapt these values to the expected two-word ones).
+
+            # The "inner" loop (0xFDA9) performs two multiplications of these values in successive order with the provided coordinates,
+            # and later the two results are added, returning:
+            #
+            # y' = (y * cos(a)) + (x * sin(a)) >> 8
+            # x' = (x * cos(a)) - (y * sin(a)) >> 8
+            #
+            # These results are stored in the position pointed by r1. Then the code jumps to go through the "outer loop", which basically
+            # does this same stuff 4 times. As was suggested by reddit user @tyfighter, this is a 2D rotation matrix for 4-vertex polygons.
             ld -, (r6-)
             ld (r6), 0xFD7E
             bra always, 0xFD55  # Get sine value for the current angle, store in (r3|00)
