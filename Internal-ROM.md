@@ -516,9 +516,8 @@ loc_FD79:   # Trigonometric calculations seem to be happening here. (r7|00) shou
             # r1 is used as a pointer for results.
             # Heavily used by other routines.
 
-            # This routine takes a list of four vertices (as pairs of two words each, first the y coordinate, and later the x),
-            # pointed by r1. Not sure why but the routine expects r1 to be pointing two positions before the actual first coord.
-            # Also it'll add a two-words gap between each result.
+            # This routine takes a list of four vertices (as pairs of three coords each: A, B, C),
+            # pointed by r1. Still not sure which axis corresponds to each of these coords.
 
             # The routine works by first placing into memory the following values:
             # A[0x08]: cos(a) - high word
@@ -535,17 +534,16 @@ loc_FD79:   # Trigonometric calculations seem to be happening here. (r7|00) shou
             # The "inner" loop (0xFDA9) performs two multiplications of these values in successive order with the provided coordinates,
             # and later the two results are added, returning:
             #
-            # y' = (y * cos(a)) + (x * sin(a)) >> 8
-            # x' = (x * cos(a)) - (y * sin(a)) >> 8
+            # b' = (b * cos(ang)) + (c * sin(ang)) >> 8
+            # c' = (c * cos(ang)) - (b * sin(ang)) >> 8
             #
             # These results are stored in the position pointed by r1. Then the code jumps to go through the "outer loop", which basically
-            # does this same stuff 4 times. As was suggested by reddit user @tyfighter, this is a 2D rotation matrix for 4-vertex polygons.
+            # does this same stuff 4 times. As was suggested by reddit user @tyfighter, this is a 2D rotation matrix for 4-vertex polygons over edge A.
             
             ld -, (r6-)
             ld (r6), 0xFD7E
             bra always, 0xFD55  # Get sine value for the current angle, store in (r3|00)
-loc_FD7E:   ld y, 0x0001        # It seems multiplication is triggered on sine values to adapt them to the current two-word fixed-point 
-                                # number format.
+loc_FD7E:   ld y, 0x0001        # It seems multiplication is triggered on sine values to adapt them to the current two-word fixed-point number format.
             ld a, p             
             mod always, shr
             ld r0, 0x0A
@@ -566,7 +564,7 @@ loc_FD8D:   ld a, p
             ld (r0+!), a
             ld (r0+!), ext7     # Also storing cosine in A[0x0E], A[0x0F]
             ld -, (r1+!)
-            ld -, (r1+!)        # Advance pointer for sources 2 positions
+            ld -, (r1+!)        # Skip first set of coordinates
             ld a, 0x0003
             ld B[0x08], a       # outer counter = 3
 loc_FD9A:   ld a, r1            # r1 is also used as a pointer to store results later.
@@ -640,110 +638,6 @@ loc_FDD1:   mod always, shr
             ld B[0x08], a
             bra n=0, 0xFD9A         # Keep copying data until it's 0 (four times) - the whole thing takes 8 round trips
             ld pc, (r6+!)           # RET!
-
-loc_FDE8:   # This routine seems to perform mostly the same operations than 0xFD79. There are some changes in the logic though,
-            # especially in the layout of some operands in memory and minor differences on the looping scheme for data loading.
-            # There's use of the neg operation at the beginning. Could this be intended to be used for angles in other quarters
-            # than the positive ones when using sine/cosines?
-
-            ld -, (r6-)
-            ld (r6), 0xFDED
-            bra always, 0xFD55          # Get sine value for the current angle, store in (r3|00) and x
-loc_FDED:   ld y, 0x0001                # See notes in loc_FD51 - supposedly triggering multiplier with sine value
-            ld a, p
-            mod always, shr
-            mod always, neg             # Result is negated, this is a difference from FDA9.
-            ld r0, 0x0A
-            ld (r0+!), a
-            ld (r0+!), ext7         
-            mod always, neg
-            ld (r0+!), a
-            ld (r0+!), ext7
-            ld -, (r6-)
-            ld (r6), 0xFDFD
-            bra always, 0xFD51          # Get cosine value for the current angle, store in (r3|00)
-loc_FDFD:   ld a, p
-            mod always, shr             # Get multiplier result and compensate
-            ld r0, 0x08                 # Another difference with FD79, address 0x08 is used, also
-            ld (r0+!), a                # this section is simpler, not updating r1 pointer position.
-            ld (r0+!), ext7
-            ld r0, 0x0E
-            ld (r0+!), a
-            ld (r0+!), ext7
-            ld a, 0x0003                # Outer counter seems the same as in FD79.
-            ld B[0x08], a
-loc_FE08:   ld a, r1
-            ld r2, a
-            ld r4, 0x0A                 # This is the data load sequence, similar as in 0xFD79,
-            ld a, (r2+!)                # but some areas differ...
-            ld (r4+!), a
-            ld a, (r2+!)
-            ld (r4+!), a
-            ld -, (r2+!)                # ...r2 pointer is advanced two positions here, where
-            ld -, (r2+!)                # in FD79 this is totally skipped.
-            ld a, (r2+!)
-            ld (r4+!), a
-            ld a, (r2+!)
-            ld (r4+!), a
-            ld r2, 0x08
-            ld a, 0x0001
-            ld B[0x09], a               # inner counter is kept here, same as in 0xFD79.
-loc_FE19:   ld r4, 0x0A                 # Prepping numbers for fixed-point multiplication, it's identical
-            ld a, (r2+!)                # to the equivalent from FD79.
-            ld (r7|00), a
-            ld a, (r2+!)
-            ld (r7|01), a
-            ld a, (r4+!)
-            ld (r7|10), a
-            ld a, (r4+!)
-            ld (r7|11), a
-            ld -, (r6-)
-            ld (r6), 0xFE27
-            bra always, 0xFC9C          # Perform fixed-point multiplication
-loc_FE27:   ld (r3|10), a               # Same here, this is the same behavior seen in 0xFD79.
-            ld (r3|11), ext7
-            ld a, (r2+!)
-            ld (r7|00), a
-            ld a, (r2+!)
-            ld (r7|01), a
-            ld a, (r4+!)
-            ld (r7|10), a
-            ld a, (r4+!)
-            ld (r7|11), a
-            ld -, (r6-)
-            ld (r6), 0xFE36
-            bra always, 0xFC9C          # Perform fixed-point multiplication
-loc_FE36:   ld (r7|00), a               # Results from fixed-point multiplication are added here,
-            ld (r7|01), ext7            # again same behavior as in FD79.
-            ld a, (r3|10)
-            ld (r7|10), a
-            ld a, (r3|11)
-            ld (r7|11), a
-            ld -, (r6-)
-            ld (r6), 0xFE41
-            bra always, 0xFC8F
-loc_FE41:   mod always, shr             # Operations here are basically the same as in the final
-            mod always, shr             # section of 0xFD79, except for...
-            mod always, shr
-            mod always, shr
-            mod always, shr
-            mod always, shr
-            mod always, shr
-            mod always, shr
-            ld (r1+!), a
-            ld (r1+!), ext7
-            ld a, B[0x09]
-            subi 0x01
-            ld B[0x09], a
-            bra n=1, 0xFE54             # ... the way this looping scheme works. It's using the opposite
-            ld -, (r1+!)                # condition, but otherwise seems to be doing the same.
-            ld -, (r1+!)
-            bra always, 0xFE19
-loc_FE54:   ld a, B[0x08]
-            subi 0x01
-            ld B[0x08], a
-            bra n=0, 0xFE08
-            ld pc, (r6+!)               # RET!
 
 loc_FE5A:   # This routine is basically the same in 0xFD79, except of some minor changes taken from
             # routine 0xFDE8. It'd seem to me that these are meant to be used in different
