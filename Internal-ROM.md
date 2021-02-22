@@ -639,9 +639,126 @@ loc_FDD1:   mod always, shr
             bra n=0, 0xFD9A         # Keep copying data until it's 0 (four times) - the whole thing takes 8 round trips
             ld pc, (r6+!)           # RET!
 
-loc_FE5A:   # This routine is basically the same in 0xFD79, except of some minor changes taken from
-            # routine 0xFDE8. It'd seem to me that these are meant to be used in different
-            # quadrants for trigonometric calculations, but this is just a guess.
+loc_FDE8:   # Rotation of a quadrilateral over Y-axis.
+            #
+            # This routine follows the same approach than 0xFD79, but there are some differences:
+            # first, it takes a different set of coordinates while doing the calculations (keeps X and Z, skips Y),
+            # also the order of the signs of the sines is different.
+            # The results seems to be:
+            #
+            # Z' = z * cos(angle) - x * sin(angle)
+            # X' = z * sin(angle) + x * cos(angle)
+            #
+            # In a similar way, the user provides a pointer to the list of 4 points with 3 coordinates each (in r1),
+            # and the rotated point is overwritten there.
+
+            ld -, (r6-)
+            ld (r6), 0xFDED
+            bra always, 0xFD55          # Get sine value for the current angle, store in (r3|00) and x
+loc_FDED:   ld y, 0x0001                # See notes in loc_FD51 - supposedly triggering multiplier with sine value
+            ld a, p
+            mod always, shr
+            mod always, neg             # Result is negated, this is a difference from FDA9.
+            ld r0, 0x0A
+            ld (r0+!), a
+            ld (r0+!), ext7         
+            mod always, neg
+            ld (r0+!), a
+            ld (r0+!), ext7
+            ld -, (r6-)
+            ld (r6), 0xFDFD
+            bra always, 0xFD51          # Get cosine value for the current angle, store in (r3|00)
+loc_FDFD:   ld a, p
+            mod always, shr             # Get multiplier result and compensate
+            ld r0, 0x08                 # Another difference with FD79, address 0x08 is used, also
+            ld (r0+!), a                # this section is simpler, not updating r1 pointer position.
+            ld (r0+!), ext7
+            ld r0, 0x0E
+            ld (r0+!), a
+            ld (r0+!), ext7
+            ld a, 0x0003                # Outer counter seems the same as in FD79.
+            ld B[0x08], a
+loc_FE08:   ld a, r1
+            ld r2, a
+            ld r4, 0x0A                 # This is the data load sequence, similar as in 0xFD79,
+            ld a, (r2+!)                # but some areas differ...
+            ld (r4+!), a
+            ld a, (r2+!)
+            ld (r4+!), a
+            ld -, (r2+!)                # ...r2 pointer is advanced two positions here, where
+            ld -, (r2+!)                # in FD79 this is totally skipped.
+            ld a, (r2+!)
+            ld (r4+!), a
+            ld a, (r2+!)
+            ld (r4+!), a
+            ld r2, 0x08
+            ld a, 0x0001
+            ld B[0x09], a               # inner counter is kept here, same as in 0xFD79.
+loc_FE19:   ld r4, 0x0A                 # Prepping numbers for fixed-point multiplication, it's identical
+            ld a, (r2+!)                # to the equivalent from FD79.
+            ld (r7|00), a
+            ld a, (r2+!)
+            ld (r7|01), a
+            ld a, (r4+!)
+            ld (r7|10), a
+            ld a, (r4+!)
+            ld (r7|11), a
+            ld -, (r6-)
+            ld (r6), 0xFE27
+            bra always, 0xFC9C          # Perform fixed-point multiplication
+loc_FE27:   ld (r3|10), a               # Same here, this is the same behavior seen in 0xFD79.
+            ld (r3|11), ext7
+            ld a, (r2+!)
+            ld (r7|00), a
+            ld a, (r2+!)
+            ld (r7|01), a
+            ld a, (r4+!)
+            ld (r7|10), a
+            ld a, (r4+!)
+            ld (r7|11), a
+            ld -, (r6-)
+            ld (r6), 0xFE36
+            bra always, 0xFC9C          # Perform fixed-point multiplication
+loc_FE36:   ld (r7|00), a               # Results from fixed-point multiplication are added here,
+            ld (r7|01), ext7            # again same behavior as in FD79.
+            ld a, (r3|10)
+            ld (r7|10), a
+            ld a, (r3|11)
+            ld (r7|11), a
+            ld -, (r6-)
+            ld (r6), 0xFE41
+            bra always, 0xFC8F
+loc_FE41:   mod always, shr             # Operations here are basically the same as in the final
+            mod always, shr             # section of 0xFD79, except for...
+            mod always, shr
+            mod always, shr
+            mod always, shr
+            mod always, shr
+            mod always, shr
+            mod always, shr
+            ld (r1+!), a
+            ld (r1+!), ext7
+            ld a, B[0x09]
+            subi 0x01
+            ld B[0x09], a
+            bra n=1, 0xFE54             # ... the way this looping scheme works. It's using the opposite
+            ld -, (r1+!)                # condition, but otherwise seems to be doing the same.
+            ld -, (r1+!)
+            bra always, 0xFE19
+loc_FE54:   ld a, B[0x08]
+            subi 0x01
+            ld B[0x08], a
+            bra n=0, 0xFE08
+            ld pc, (r6+!)               # RET!
+
+loc_FE5A:   # Rotation of a quadrilateral over X-axis.
+            #
+            # Following the same approach of the previous two routines, the rotation is performed over the X axis.
+            # The resulting calculation is as follows:
+            #
+            # Z' = z * cos(ang) + y * sin(ang)
+            # Y' = y * cos(ang) - z * sin(ang)
+
             ld -, (r6-)
             ld (r6), 0xFE5F
             bra always, 0xFD55      # Get sine value for the current angle, store in (r3|00)
@@ -684,7 +801,8 @@ loc_FE79:       # The data loading loop for operands in the following fixed-poin
             ld a, 0x0001
             ld B[0x09], a
 loc_FE88:       # Preparation of operands for fixed-point multiplication. Again, identical to the equivalent
-                # section for routine 0xFD7A (found in 0xFDA9):
+                # section for routine 0xFD7A (found in 0xFDA9). The only difference is that we don't skip
+                # any coordinates now, instead focus on the first two (a and b).
             ld r4, 0x0A
             ld a, (r2+!)
             ld (r7|00), a
@@ -697,8 +815,8 @@ loc_FE88:       # Preparation of operands for fixed-point multiplication. Again,
             ld -, (r6-)
             ld (r6), 0xFE96
             bra always, 0xFC9C      # Fixed-point multiplication call
-loc_FE96:       # Preparation of operands for a second round of fixed-point multiplication. Again, 
-                # identical to the equivalent section for routine 0xFD7A (found in 0xFDB7):
+loc_FE96:       # Same here, equivalent to load section in 0xFD9A except that we don't skip the first coordinate and
+                # focus on A and B.
             ld (r3|10), a
             ld (r3|11), ext7
             ld a, (r2+!)
