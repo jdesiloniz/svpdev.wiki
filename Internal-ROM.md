@@ -515,10 +515,6 @@ loc_FD71:   ld (r1+!), a
 loc_FD79:   # Trigonometric calculations seem to be happening here. (r7|00) should contain an angle for the sine table.
             # r1 is used as a pointer for results.
             # Heavily used by other routines.
-            
-            # Trigonometric calculations seem to be happening here. (r7|00) should contain an angle for the sine table.
-            # r1 is used as a pointer for results.
-            # Heavily used by other routines.
 
             # This routine takes a list of four vertices (as pairs of two words each, first the y coordinate, and later the x),
             # pointed by r1. Not sure why but the routine expects r1 to be pointing two positions before the actual first coord.
@@ -544,42 +540,42 @@ loc_FD79:   # Trigonometric calculations seem to be happening here. (r7|00) shou
             #
             # These results are stored in the position pointed by r1. Then the code jumps to go through the "outer loop", which basically
             # does this same stuff 4 times. As was suggested by reddit user @tyfighter, this is a 2D rotation matrix for 4-vertex polygons.
+            
             ld -, (r6-)
             ld (r6), 0xFD7E
             bra always, 0xFD55  # Get sine value for the current angle, store in (r3|00)
-loc_FD7E:   ld y, 0x0001        # See notes in loc_FD51 - not sure why 0001 is loaded into y, triggering multiplier with sine value?
+loc_FD7E:   ld y, 0x0001        # It seems multiplication is triggered on sine values to adapt them to the current two-word fixed-point 
+                                # number format.
             ld a, p             
-            mod always, shr     # but it clearly expects a valid result, as it's compensating for the left shift in the multiplication pipeline.
+            mod always, shr
             ld r0, 0x0A
             ld (r0+!), a
             ld (r0+!), ext7
             mod always, neg
             ld (r0+!), a
-            ld (r0+!), ext7     # Now we got a number in 0x0A/0x0B, and its negated value in 0x0C/0x0D (RAM Bank A)
+            ld (r0+!), ext7     # A[0x0A]/A[0x0B] get the sine value, A[0x0C]/A[0x0D] get the negative sine.
             ld -, (r6-)
             ld (r6), 0xFD8D
             bra always, 0xFD51  # Get cosine value for the current angle, store in (r3|00) / x
-loc_FD8D:   ld a, p             # See notes in loc_FD51
+loc_FD8D:   ld a, p
             mod always, shr
             ld r0, 0x08
             ld (r0+!), a
-            ld (r0+!), ext7     # Stores results in two places: 0x08, 0x09
-            ld r0, 0x0E         # Pointing r0 to 0x0E
+            ld (r0+!), ext7     # Stores cosine in two places: A[0x08], A[0x09]
+            ld r0, 0x0E
             ld (r0+!), a
-            ld (r0+!), ext7     # Also storing result in 0x0E, 0x0F
+            ld (r0+!), ext7     # Also storing cosine in A[0x0E], A[0x0F]
             ld -, (r1+!)
             ld -, (r1+!)        # Advance pointer for sources 2 positions
             ld a, 0x0003
             ld B[0x08], a       # outer counter = 3
-loc_FD9A:       # Data in address 0x08 from bank B (often referenced by r1) seems to carry a counter 
-                # on the data copies executed by this part of the routine.
-            ld a, r1            # r1 is used as a pointer to store results later.
-            ld r2, a
+loc_FD9A:   ld a, r1            # r1 is also used as a pointer to store results later.
+            ld r2, a            # r2 will be used to iterate over the point coordinates
             ld r4, 0x0A
-            ld a, (r2+!)        # Data copy from bank A (r2) to bank B (r4), maybe 2 results of 2 parts each?
+            ld a, (r2+!)        # Copy operands to soft stack, first the trigonometric value
             ld (r4+!), a
             ld a, (r2+!)
-            ld (r4+!), a
+            ld (r4+!), a        # Then the point coordinate
             ld a, (r2+!)
             ld (r4+!), a
             ld a, (r2+!)
@@ -587,41 +583,33 @@ loc_FD9A:       # Data in address 0x08 from bank B (often referenced by r1) seem
             ld r2, 0x08
             ld a, 0x0001
             ld B[0x09], a       # Storing "inner" counter in the data fill part of this routine
-loc_FDA9:       # Data in address 0x09 from bank B (often referenced by r1) seems to carry a counter 
-                # on the data copies executed by this part of the routine.
-                #
-                # Next come two (seemingly) fixed-point multiplications (see routine at 0xFC9C) for the
-                # operands taken from the pointer at r2.
-                #
-                # Operands are loaded from address 0x08 in bank A (r2), and address 0x0A in bank B (r4).
-                # Initial position of r1 and r2 seems user-defined. The whole thing is called apparently
-                # 8 times (based on the values of both inner/outer counters), storing the results in
-                # subsequent positions from r1's original pointer (two per resulting number).
+loc_FDA9:   
+            # Multiplications between coordinate and trigonometric values:
             ld r4, 0x0A
-            ld a, (r2+!)            # Same data copy from bank A (r2) - address 0x04 but this time to bank B's stack - preparing for 0xFC9C routine
-            ld (r7|00), a           # Operand A high word
             ld a, (r2+!)
-            ld (r7|01), a           # Operand A low word
+            ld (r7|00), a           # Copy operands to soft stack, first the trigonometric value
+            ld a, (r2+!)
+            ld (r7|01), a
             ld a, (r4+!)
-            ld (r7|10), a           # Operand B high word
+            ld (r7|10), a           # Then the point coordinate
             ld a, (r4+!)
-            ld (r7|11), a           # Operand B low word
+            ld (r7|11), a
             ld -, (r6-)
             ld (r6), 0xFDB7
-            bra always, 0xFC9C      # (Possibly) call to fixed-point multiplication routine at 0xFC9C
+            bra always, 0xFC9C      # Multiply!
 loc_FDB7:   ld (r3|10), a
             ld (r3|11), ext7        # Store results from first multiplication to r3 stack
             ld a, (r2+!)            # Same data copy as before.
-            ld (r7|00), a           # Operand A high word
+            ld (r7|00), a           # Trigonometric value
             ld a, (r2+!)
-            ld (r7|01), a           # Operand A low word
+            ld (r7|01), a
             ld a, (r4+!)
-            ld (r7|10), a           # Operand B high word
+            ld (r7|10), a           # Point coordinate
             ld a, (r4+!)
-            ld (r7|11), a           # Operand B low word
+            ld (r7|11), a
             ld -, (r6-)
             ld (r6), 0xFDC6
-            bra always, 0xFC9C      # (Possibly) call to fixed-point multiplication routine at 0xFC9C
+            bra always, 0xFC9C      # Multiply!
 loc_FDC6:   ld (r7|00), a           # Store results in r7 stack (both results in A and r3 stack)
             ld (r7|01), ext7
             ld a, (r3|10)           
@@ -638,10 +626,10 @@ loc_FDD1:   mod always, shr
             mod always, shr
             mod always, shr
             mod always, shr
-            mod always, shr         # compensate from overflow during the previous call?
+            mod always, shr         # compensate from overflow during multiplication process? (this would confirm 8 is the size for the real part)
             ld (r1+!), a
             ld (r1+!), ext7         # store results in address pointed by r1
-            ld a, B[0x09]           # load counter from bank B 0x09.
+            ld a, B[0x09]           # load counter from B[0x09].
             subi 0x01
             ld B[0x09], a           # and substract 1
             bra n=0, 0xFDA9         # Keep copying data if result < 0 (this happens 2 times each inner loop)
