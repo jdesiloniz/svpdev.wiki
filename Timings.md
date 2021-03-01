@@ -74,6 +74,8 @@ Thus disabling all interrupts and effectively halting the CPU. At that moment, t
 
 ### Figures
 
+*Note: according to the SSP1601 datasheet, MPYA is run in a single instruction-cycle, so I'll be basing the comparisons on the timings of that instruction*
+
 | Instruction               | Execution time (ns) |
 | ------------------------- |--------------------:|
 | MPYA (rY), (rX)           | 195                 |
