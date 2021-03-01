@@ -76,7 +76,7 @@ Thus disabling all interrupts and effectively halting the CPU. At that moment, t
 
 *Note: according to the SSP1601 datasheet, MPYA is run in a single instruction-cycle, so I'll be basing the comparisons on the timings of that instruction*
 
-*Note 2: these numbers are purposedly ignoring accesses from the 68000 side to the ROM - the SVP acts as an arbiter for ROM accesses from both the DSP and the 68000 - that means that real figures in an actual Mega Drive/SVP game will be a bit slower than these*
+*Note 2: these numbers are purposedly ignoring accesses from the 68000 side to the ROM *
 
 | Instruction               | Execution time (ns) |
 | ------------------------- |--------------------:|
