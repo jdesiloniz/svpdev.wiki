@@ -46,6 +46,8 @@ That being said, as MiSTer's emulation relies on two different memories within t
 
 It's theorized (i.e.: by Sik and Mask of Destiny @ Plutiedev) that the SVP could be using a PLL based on the VCLK clock signal in the cartridge to feed the clock signal to the DSP. It'd allow for synchronization between accesses from the DSP and the 68000 to the external ROM. i.e.: 10.5xMCLK = 197 ns. (measures of MPYA instructions read around 195 ns.). More data is needed to verify this, but as there's no crystal in the Virtua Racing cartridge board, this is probably the best lead.
 
+According to Mask of Destiny: *"2X VCLK with 2 cycles per instruction from IROM/IRAM and 3 cycles per instruction from ext ROM would be consistent."*
+
 ## Instruction timings
 
 *Note: currently work in progress - will take some time until this is complete*
