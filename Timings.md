@@ -1,0 +1,79 @@
+# Instruction timings
+
+This section is focused on specifics about how the timings in the execution of the instructions of the SSP1601 DSP within the SVP chip work.
+
+## Knowledge so far
+
+To this day this seems to be the area with more gaps in knowledge regarding the SVP. The general behavior of Virtua Racing contains lots of synchronization with the Motorola 68000 side, making detailed timing knowledge not really required to correctly emulate the game. Most emulators treat all instructions as running at the same speed, and a general figure of 7-8 MIPS in the DSP execution was measured to be just enough to run the game without issues.
+
+## SVP general timings
+
+On its own, the DSP inside the SVP chip can address 64 KWords of code, that can be run from three different sources:
+
+- **External ROM**: the main source of code and data in the Virtua Racing cartridge, an external 2MB/16bit ROM chip with access times of probably 120ns (note: this is unconfirmed, but prototype cartridges used four 8-bit 120ns EPROMs - in my current experiments a 100ns EPROM works just fine). Code and data from this source is addressed from 0x0400 to 0xFBFF.
+- **IRAM**: a writable memory of 1 KWord. Set up to be dynamically filled with routines that are used more often or require a faster access time. This area is addressed from 0x0000 to 0x03FF.
+- **IROM**: a 1 KWord [internal ROM](Internal-ROM) containing the boot code for the SVP chip as well as routines intended to be used often in games. It also contains the 4 interrupt vectors for the DSP. Addressed from 0xFC00 to 0xFFFF.
+
+As you would expect, the access timings for these sources are different. I measured them running a test routine from the internal ROM (one that performs fixed-point addition) over and over for a set period of time controlled by the Mega Drive side of things. After 250 frames (5 seconds in an European console) these were the results:
+
+| Source        | Executions (5s) |
+| ------------- |----------------:|
+| ROM           | 426864          |
+| IRAM          | 626265          |
+| IROM          | 626265          |
+
+*Values varied slightly among multiple runs, values in table averaged*
+
+Based on these results it can be stated that code run from the IRAM (or routines within the IROM) run almost 70% faster than code accessed from the external ROM.
+
+### Possible explanation for timing differences
+
+*Note: this section is based on guess-work on the currently known behavior of the chip*
+
+It makes sense that code runs slower while the SVP chip accesses an external resource. Also, the IRAM is internal to the DSP and the IROM isn't only inside the chip but also is an order of magnitude smaller so they probably could use faster ROM memory for that resource.
+
+Details on how the SVP chip feeds code to the SVP are unknown, but my current guess is as follows: the DSP accesses code through circuitry that acts as a ROM adapter. Based on the requested address, the ROM adapter reaches the IROM area inside the chip or the external ROM chip (IRAM accesses are always internal to the DSP). Knowing that the external ROM is limited on access time, on each access to it, the ROM adapter triggers the `SS` line on the DSP, effectively stopping the DSP until the ROM chip is ready to provide the requested data.
+
+(This `SS` line is probably also tied to the 0xA15008 register in the MD area that seems to stop the SVP chip at some points during Virtua Racing operation - will research on this at some point).
+
+### Current emulation support
+
+AFAIK, emulators aren't discriminating between these sources timing-wise. They also seem to deal with instruction timings by treating them all as one-cycle instructions.
+
+That being said, as MiSTer's emulation relies on two different memories within the DE-Nano10 board for the emulation to work (BRAM is used for the internal memories and IRAM, SDRAM for the ROM), it had pretty close rates of timing differences between IRAM and ROM accesses (IRAM was 78% faster than the ROM - based on running the previously mentioned test program on it). But it ran 2.3-2.5x faster than the real hardware).
+
+## Instruction timings
+
+*Note: currently work in progress - will take some time until this is complete*
+
+The goal of this section is to determine how each instruction takes to read/execute compared to the others. Only accesses to the external ROM are taken into account, as it's impossible to access the IROM or IRAM (being within the chip). But with accurate figures for each instruction, more or less accurate timings can be inferred taking into account the measures that can be found in the previous section.
+
+### Measuring method
+
+The following figures were obtained by checking timings of accesses from the SVP chip to the EPROM running a simple code that repeats the same instruction continuously, like:
+
+```
+# Speed test for individual instructions
+
+org 0400
+
+test_init:				
+            mpya (r4), (r0)
+            bra always, @test_init
+```
+
+At the Mega Drive side of things, execution of instructions in the M68000 side is halted by running:
+
+```
+stop #2700
+```
+
+Thus disabling all interrupts and effectively halting the CPU. At that moment, the SVP is the only component reading code from the EPROM, leading to readings in the oscilloscope as follows:
+
+![Oscope reading of MPYA instruction being read and executed](https://raw.githubusercontent.com/jdesiloniz/svpdev/master/img/svp_oscope.jpg)
+
+### Figures
+
+| Instruction               | Execution time (ns) |
+| ------------------------- |--------------------:|
+| MPYA (rY), (rX)           | 195                 |
