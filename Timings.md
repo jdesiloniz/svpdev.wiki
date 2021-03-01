@@ -24,7 +24,7 @@ As you would expect, the access timings for these sources are different. I measu
 
 *Values varied slightly among multiple runs, values in table averaged*
 
-Based on these results it can be stated that code run from the IRAM (or routines within the IROM) run almost 70% faster than code accessed from the external ROM.
+Based on these results it can be stated that code run from the IRAM (or routines within the IROM) run at a 146% speed than code accessed from the external ROM.
 
 ### Possible explanation for timing differences
 
