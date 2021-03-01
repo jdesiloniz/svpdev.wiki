@@ -14,7 +14,7 @@ On its own, the DSP inside the SVP chip can address 64 KWords of code, that can 
 - **IRAM**: a writable memory of 1 KWord. Set up to be dynamically filled with routines that are used more often or require a faster access time. This area is addressed from 0x0000 to 0x03FF.
 - **IROM**: a 1 KWord [internal ROM](Internal-ROM) containing the boot code for the SVP chip as well as routines intended to be used often in games. It also contains the 4 interrupt vectors for the DSP. Addressed from 0xFC00 to 0xFFFF.
 
-As you would expect, the access timings for these sources are different. I measured them running a test routine from the internal ROM (one that performs fixed-point addition) over and over for a set period of time controlled by the Mega Drive side of things. After 250 frames (5 seconds in an European console) these were the results:
+As you would expect, the access timings for these sources are different. I measured them running a [test routine](https://github.com/jdesiloniz/svpdev/tree/master/samples/SVP_speed_test) from the internal ROM (one that performs fixed-point addition) over and over for a set period of time controlled by the Mega Drive side of things. After 250 frames (5 seconds in an European console) these were the results:
 
 | Source        | Executions (5s) |
 | ------------- |----------------:|
