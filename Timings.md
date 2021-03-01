@@ -42,6 +42,10 @@ AFAIK, emulators aren't discriminating between these sources timing-wise. They a
 
 That being said, as MiSTer's emulation relies on two different memories within the DE-Nano10 board for the emulation to work (BRAM is used for the internal memories and IRAM, SDRAM for the ROM), it had pretty close rates of timing differences between IRAM and ROM accesses (IRAM was 78% faster than the ROM - based on running the previously mentioned test program on it). But it ran 2.3-2.5x faster than the real hardware).
 
+### SVP clock speed relation to VCLK
+
+It's theorized (i.e.: by Sik and Mask of Destiny @ Plutiedev) that the SVP could be using a PLL based on the VCLK clock signal in the cartridge to feed the clock signal to the DSP. It'd allow for synchronization between accesses from the DSP and the 68000 to the external ROM. i.e.: 10.5xMCLK = 197 ns. (measures of MPYA instructions read around 195 ns.). More data is needed to verify this, but as there's no crystal in the Virtua Racing cartridge board, this is probably the best lead.
+
 ## Instruction timings
 
 *Note: currently work in progress - will take some time until this is complete*
