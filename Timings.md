@@ -44,9 +44,11 @@ That being said, as MiSTer's emulation relies on two different memories within t
 
 ### SVP clock speed relation to VCLK
 
-It's theorized (i.e.: by Sik and Mask of Destiny @ Plutiedev) that the SVP could be using a PLL based on the VCLK clock signal in the cartridge to feed the clock signal to the DSP. It'd allow for synchronization between accesses from the DSP and the 68000 to the external ROM. i.e.: 10.5xMCLK = 197 ns. (measures of MPYA instructions read around 195 ns.). More data is needed to verify this, but as there's no crystal in the Virtua Racing cartridge board, this is probably the best lead.
+The SVP chip seems to relay on a clock based on the VCLK signal from the cartridge input. At the top part of the chip there's a small RC circuit based on three resistors (R1, R2 and R3) and three capacitors (C12, C13 and C14) that could work as a PLL based on VCLK. The output of that circuit seems to be C12, which outputs a clock signal of around 46MHz (45.6MHz - measured on a PAL cartridge running at 50Hz.). 
 
-According to Mask of Destiny: *"2X VCLK with 2 cycles per instruction from IROM/IRAM and 3 cycles per instruction from ext ROM would be consistent."*
+Tests by user Jorge@Plutiedev showed that this clock signal changes in different systems (i.e.: a cartridge dumper outputting a lower frequency in VCLK pin). Note that this was measured on European Virtua Racing cartridges, and JP/US carts could behave differently.
+ 
+This approach wouldd allow for synchronization between accesses from the DSP and the 68000 to the external ROM. i.e.: 10.5xMCLK = 197 ns. (measures of MPYA instructions read around 195 ns.). According to Mask of Destiny: *"2X VCLK with 2 cycles per instruction from IROM/IRAM and 3 cycles per instruction from ext ROM would be consistent."*
 
 ## Instruction timings
 
