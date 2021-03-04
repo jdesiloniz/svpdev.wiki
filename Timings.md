@@ -90,3 +90,7 @@ Thus disabling all interrupts and effectively halting the CPU. At that moment, t
 | -------------------------|:-----:|:-------------------:|
 | MPYA (rY), (rX)          | 1     | 195                 |
 | BRA always, addr         | 2     | 240 - 196           |
+
+#### Quirks
+
+It seems that the when the SVP tries to bring the A0 line down (to drive a `0` value), there's a small burst of a `1` signal before it goes down again to `0`. This seems to happen even when the line is already at a `0` value. This burst seems to always last for around 24ns.
