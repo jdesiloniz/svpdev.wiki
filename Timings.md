@@ -100,6 +100,7 @@ Thus disabling all interrupts and effectively halting the CPU. At that moment, t
 | LD (rX), imm             | 2     | 2      | 216 - 216           |                                                |
 | LD A, ((rX))             | 1     | 3      | 216 - 216 - 216     | See "Timing quirks" section - point 2          |
 | OP A, (rX+)              | 1     | 1      | 216                 | ALU op, operand in RAM, with address modifier  |
+| OP A, ((rX))             | 1     | 3      | 216 - 216 - 216     | ALU op, operand in ROM                         |
 
 ### Timing quirks
 
