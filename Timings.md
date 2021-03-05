@@ -36,6 +36,10 @@ Details on how the SVP chip feeds code to the SVP are unknown, but my current gu
 
 (This `SS` line is probably also tied to the 0xA15008 register in the MD area that seems to stop the SVP chip at some points during Virtua Racing operation - will research on this at some point).
 
+#### IRAM access measurements
+
+Some SSP1601 instructions allow reading from program memory (IRAM or ROM). By measuring these, the difference in speed between IRAM and ROM access can become clear. While usually reading from ROM involves a whole instruction cycle of 216ns, IRAM reads seem to take around 70ns (also affecting the speed of surrounding instructions involved in the process). Please check section 2 in **Timing quirks** for more information.
+
 ### Current emulation support
 
 AFAIK, emulators aren't discriminating between these sources timing-wise. They also seem to deal with instruction timings by treating them all as one-cycle instructions.
@@ -88,13 +92,14 @@ Thus disabling all interrupts and effectively halting the CPU. At that moment, t
 
 *Note 3: these were measured by hand so they're not to be taken 100% accurate, more like a measure of how the DSP behaves within the SVP chip and if there are differences in how each instruction runs*
 
-| Instruction              | Words | Execution time (ns) | Notes                                 |
-| -------------------------|-------|---------------------|---------------------------------------|
-| MPYA (rY), (rX)          | 1     | 216                 |                                       |
-| BRA always, addr         | 2     | 216 - 216           |                                       |
-| LD rX, imm               | 1     | 216                 |                                       |
-| LD (rX), imm             | 2     | 216 - 216           |                                       |
-| LD A, ((rX))             | 1     | 216 - 216 - 216     | See "Timing quirks" section - point 2 |
+| Instruction              | Words | Cycles | Execution time (ns) | Notes                                          |
+| -------------------------|-------|--------|---------------------|------------------------------------------------|
+| MPYA (rY), (rX)          | 1     | 1      | 216                 |                                                |
+| BRA always, addr         | 2     | 2      | 216 - 216           |                                                |
+| LD rX, imm               | 1     | 1      | 216                 |                                                |
+| LD (rX), imm             | 2     | 2      | 216 - 216           |                                                |
+| LD A, ((rX))             | 1     | 3      | 216 - 216 - 216     | See "Timing quirks" section - point 2          |
+| OP A, (rX+)              | 1     | 1      | 216                 | ALU op, operand in RAM, with address modifier  |
 
 ### Timing quirks
 
@@ -133,3 +138,20 @@ While running this infinite loop, the following timings were measured from the a
 Notice how after executing `ld a, ((r0))`, instead of going right ahead to get the data in 0x0408, instead it jumps to the location of the following instruction. Then, at the next 216ns cycle, it goes to 0x0408 to grab the requested data. After that **goes back** to the following instruction and perform its first read **for a second time**, suggesting there was some kind of rollback mechanism at play here.
 
 It seems like there's a basic pipeline process happening within the DSP, that while the first instruction word from `0100` was retrieved the instruction read before was being executed. And after executing it, the processor halted the current instruction read and went back to retrieve the requested data from 0x0408 (last four bits `1000`). Then it went back to continue reading the following instruction (and seemingly having discarded the previously retrieved instruction word, thus "wasting" an extra execution cycle).
+
+
+The same behavior happens while reading from IRAM, but the whole process happens faster:
+
+| Address (last 4 bits) | Opcode              | Read time (ns) |
+| ----------------------|---------------------|:--------------:|
+| 0000                  | ld r0, 0x00         | 216            |
+| 0001                  | ld (r0), ...        | 216            |
+| 0010                  | ld (r0), 0x0308     | 216            |
+| 0011                  | ld a, ((r0))        | 216            |
+| 0100                  | bra always,...      | 196            |
+| xxxx                  | gap - IRAM read     | ~70            |
+| 0100                  | bra always,...      | 196            |
+| 0101                  | bra always, 0x0400  | 216            |
+| 0000                  | ld r0, 0x00         | 216            |
+
+During IRAM access some address lines went high on their own, but not pointing to any valid value in particular. This whole "burst" lasted 70ns. 
