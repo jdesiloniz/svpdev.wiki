@@ -48,7 +48,7 @@ The SVP chip seems to relay on a clock based on the VCLK signal from the cartrid
 
 Tests by user Jorge@Plutiedev showed that this clock signal changes in different systems (i.e.: a cartridge dumper outputting a lower frequency in VCLK pin). Note that this was measured on European Virtua Racing cartridges, and JP/US carts could behave differently.
  
-This approach wouldd allow for synchronization between accesses from the DSP and the 68000 to the external ROM. i.e.: 10.5xMCLK = 197 ns. (measures of MPYA instructions read around 195 ns.). According to Mask of Destiny: *"2X VCLK with 2 cycles per instruction from IROM/IRAM and 3 cycles per instruction from ext ROM would be consistent."*
+This approach would allow for synchronization between accesses from the DSP and the 68000 to the external ROM.
 
 ## Instruction timings
 
@@ -86,21 +86,23 @@ Thus disabling all interrupts and effectively halting the CPU. At that moment, t
 
 *Note 2: these numbers are purposedly ignoring accesses from the 68000 side to the ROM *
 
-| Instruction              | Words | Execution time (ns) |
-| -------------------------|-------|---------------------|
-| MPYA (rY), (rX)          | 1     | 216                 |
-| BRA always, addr         | 2     | 216 - 216           |
-| LD rX, imm               | 1     | 216                 |
-| LD (rX), imm             | 2     | 216 - 216           |
-| LD A, ((rX))             | 1     | 216                 |
+*Note 3: these were measured by hand so they're not to be taken 100% accurate, more like a measure of how the DSP behaves within the SVP chip and if there are differences in how each instruction runs*
+
+| Instruction              | Words | Execution time (ns) | Notes                                 |
+| -------------------------|-------|---------------------|---------------------------------------|
+| MPYA (rY), (rX)          | 1     | 216                 |                                       |
+| BRA always, addr         | 2     | 216 - 216           |                                       |
+| LD rX, imm               | 1     | 216                 |                                       |
+| LD (rX), imm             | 2     | 216 - 216           |                                       |
+| LD A, ((rX))             | 1     | 216 - 216 - 216     | See "Timing quirks" section - point 2 |
 
 ### Timing quirks
 
-#### Short bursts while keeping an address at the same value 
+#### 1. Short bursts while keeping an address at the same value 
 
 Whenever the DSP tries to bring one of the address lines up or down and it's already at that value (i.e.: 0->0 or 1->1), a short burst of the oposite value can be seen for around 24ns (i.e.: 0->0, a short `1` voltage appears for 24ns. I'm taking these into account while measuring the different instructions as it seems to be part of the normal behavior of the ROM adapter inside the DSP.
 
-#### Rollback behavior when reading words from ROM as data - possible pipelining sign?
+#### 2. Rollback behavior when reading words from ROM as data - possible pipelining sign?
 
 Some instructions allow the DSP to read data from ROM directly and copy it to the accumulator register. When that happens, the DSP has to go to the ROM and ask for that data. Take a look at the following routine:
 
