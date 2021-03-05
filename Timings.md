@@ -114,7 +114,7 @@ test_loop:  bra always, @test_init
 While running this infinite loop, the following timings were measured from the access of the SVP to the EPROM holding the code:
 
 | Address (last 4 bits) | Opcode              | Read time (ns) |
-| ----------------------|:-------------------:|:--------------:|
+| ----------------------|---------------------|:--------------:|
 | 0000                  | ld r0, 0x00         | 216            |
 | 0001                  | ld (r0), ...        | 216            |
 | 0010                  | ld (r0), 0x0408     | 216            |
