@@ -91,6 +91,40 @@ Thus disabling all interrupts and effectively halting the CPU. At that moment, t
 | MPYA (rY), (rX)          | 1     | 195                 |
 | BRA always, addr         | 2     | 240 - 196 (+24)     |
 
-#### Quirks
+### Timing quirks
 
-It seems that the when the SVP tries to bring the A0 line down (to drive a `0` value) while it's already at a down value (i.e.: executing a branch instruction to an address ending in 0, while PC is already in another address ending in 0), there's a small burst of a `1` signal before it goes down again to `0`. This burst seems to always last for around 24ns.
+#### Short bursts while keeping an address at the same value 
+
+Whenever the DSP tries to bring one of the address lines up or down and it's already at that value (i.e.: 0->0 or 1->1), a short burst of the oposite value can be seen for around 24ns (i.e.: 0->0, a short `1` voltage appears for 24ns. I'm taking these into account while measuring the different instructions as it seems to be part of the normal behavior of the ROM adapter inside the DSP.
+
+#### Rollback behavior when reading words from ROM as data - possible pipelining sign?
+
+Some instructions allow the DSP to read data from ROM directly and copy it to the accumulator register. When that happens, the DSP has to go to the ROM and ask for that data. Take a look at the following routine:
+
+```
+org 0400
+
+test_init:				
+            ld r0, 0x00
+            ld (r0), 0x0408
+            ld a, ((r0))        # read ROM data from address 0x0408 into register A
+test_loop:  bra always, @test_init
+```
+
+While running this infinite loop, the following timings were measured from the access of the SVP to the EPROM holding the code:
+
+| Address (last 4 bits) | Opcode              | Read time (ns) |
+| ----------------------|:-------------------:|:--------------:|
+| 0000                  | ld r0, 0x00         | 216            |
+| 0001                  | ld (r0), ...        | 216            |
+| 0010                  | ld (r0), 0x0408     | 216            |
+| 0011                  | ld a, ((r0))        | 216            |
+| 0100                  | bra always,...      | 216            |
+| 1000                  | data from 0x408     | 216            |
+| 0100                  | bra always,...      | 220            |
+| 0101                  | bra always, 0x0400  | 216            |
+| 0000                  | ld r0, 0x00         | 216            |
+
+Notice how after executing `ld a, ((r0))`, instead of going right ahead to get the data in 0x0408, instead it jumps to the location of the following instruction. Then, at the next 216ns cycle, it goes to 0x0408 to grab the requested data. After that **goes back** to the following instruction and perform its first read **for a second time**, suggesting there was some kind of rollback mechanism at play here.
+
+It seems like there's a basic pipeline process happening within the DSP, that while the first instruction word from `0100` was retrieved the instruction read before was being executed. And after executing it, the processor halted the current instruction read and went back to retrieve the requested data from 0x0408 (last four bits `1000`). Then it went back to continue reading the following instruction (and seemingly having discarded the previously retrieved instruction word, thus "wasting" an extra execution cycle).
