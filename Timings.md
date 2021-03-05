@@ -88,8 +88,11 @@ Thus disabling all interrupts and effectively halting the CPU. At that moment, t
 
 | Instruction              | Words | Execution time (ns) |
 | -------------------------|:-----:|:-------------------:|
-| MPYA (rY), (rX)          | 1     | 195                 |
-| BRA always, addr         | 2     | 240 - 196 (+24)     |
+| MPYA (rY), (rX)          | 1     | 216                 |
+| BRA always, addr         | 2     | 216 - 216           |
+| LD rX, imm               | 1     | 216                 |
+| LD (rX), imm             | 2     | 216 - 216           |
+| LD A, ((rX))             | 1     | 216                 |
 
 ### Timing quirks
 
