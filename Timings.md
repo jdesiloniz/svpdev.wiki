@@ -89,8 +89,8 @@ Thus disabling all interrupts and effectively halting the CPU. At that moment, t
 | Instruction              | Words | Execution time (ns) |
 | -------------------------|:-----:|:-------------------:|
 | MPYA (rY), (rX)          | 1     | 195                 |
-| BRA always, addr         | 2     | 240 - 196           |
+| BRA always, addr         | 2     | 240 - 196 (+24)     |
 
 #### Quirks
 
-It seems that the when the SVP tries to bring the A0 line down (to drive a `0` value), there's a small burst of a `1` signal before it goes down again to `0`. This seems to happen even when the line is already at a `0` value. This burst seems to always last for around 24ns.
+It seems that the when the SVP tries to bring the A0 line down (to drive a `0` value) while it's already at a down value (i.e.: executing a branch instruction to an address ending in 0, while PC is already in another address ending in 0), there's a small burst of a `1` signal before it goes down again to `0`. This burst seems to always last for around 24ns.
