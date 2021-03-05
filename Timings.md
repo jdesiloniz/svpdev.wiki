@@ -87,7 +87,7 @@ Thus disabling all interrupts and effectively halting the CPU. At that moment, t
 *Note 2: these numbers are purposedly ignoring accesses from the 68000 side to the ROM *
 
 | Instruction              | Words | Execution time (ns) |
-| -------------------------|:-----:|:-------------------:|
+| -------------------------|-------|---------------------|
 | MPYA (rY), (rX)          | 1     | 216                 |
 | BRA always, addr         | 2     | 216 - 216           |
 | LD rX, imm               | 1     | 216                 |
