@@ -14,7 +14,19 @@ On its own, the DSP inside the SVP chip can address 64 KWords of code, that can 
 - **IRAM**: a writable memory of 1 KWord. Set up to be dynamically filled with routines that are used more often or require a faster access time. This area is addressed from 0x0000 to 0x03FF.
 - **IROM**: a 1 KWord [internal ROM](Internal-ROM) containing the boot code for the SVP chip as well as routines intended to be used often in games. It also contains the 4 interrupt vectors for the DSP. Addressed from 0xFC00 to 0xFFFF.
 
-As you would expect, the access timings for these sources are different. I measured them running a [test routine](https://github.com/jdesiloniz/svpdev/tree/master/samples/SVP_speed_test) from the internal ROM (one that performs fixed-point addition) over and over for a set period of time controlled by the Mega Drive side of things. After 250 frames (5 seconds in an European console) these were the results:
+#### Instruction cycle timings
+
+Basic instruction cycle timings were measured using an oscilloscope. All the following timings were based on the `MPYA` instruction that, according to the SSP1601 datasheet, takes a single instruction cycle to execute. Routines that executed the same instructions over and over were used to measure the timings when running over ROM, while a different approach was used for IRAM instructions (i.e.: running a definite set of instructions on IRAM, then going back to ROM space and compare timings). The following values were found:
+
+- ROM: 216ns.
+- IRAM: ~45ns (see note below).
+- IROM: assumed to be the same as IRAM (see following sub-section "Real-life situation").
+
+Note: IRAM timings seemed variable, running 3 instructions took 53ns each, while 16 instructions took 45ns each. Probably the jump from IRAM to ROM space had an overhead that influenced more in the former case than the latter. Also note that the latter figure closely matches the assumed 23MHz frequency that's assumed for the DSP inside the SVP chip.
+
+#### Real-life situation
+
+My first approach to measure the different timings was to run the following [test routine](https://github.com/jdesiloniz/svpdev/tree/master/samples/SVP_speed_test) from the internal ROM (one that performs fixed-point addition) over and over for a set period of time controlled by the Mega Drive side of things. After 250 frames (5 seconds in an European console) these were the results:
 
 | Source        | Executions (5s) |
 | ------------- |----------------:|
@@ -24,7 +36,7 @@ As you would expect, the access timings for these sources are different. I measu
 
 *Values varied slightly among multiple runs, values in table averaged*
 
-Based on these results it can be stated that code run from the IRAM (or routines within the IROM) run at a 146% speed than code accessed from the external ROM.
+This shows that on a "real-life situation" (mixed ROM/IRAM code, loads to/from DRAM, accesses to ROM from MegaDrive, etc...) code run from the IRAM (or routines within the IROM) run at a 146% speed than code accessed from the external ROM.
 
 ### Possible explanation for timing differences
 
@@ -35,10 +47,6 @@ It makes sense that code runs slower while the SVP chip accesses an external res
 Details on how the SVP chip feeds code to the SVP are unknown, but my current guess is as follows: the DSP accesses code through circuitry that acts as a ROM adapter. Based on the requested address, the ROM adapter reaches the IROM area inside the chip or the external ROM chip (IRAM accesses are always internal to the DSP). Knowing that the external ROM is limited on access time, on each access to it, the ROM adapter triggers the `SS` line on the DSP, effectively stopping the DSP until the ROM chip is ready to provide the requested data.
 
 (This `SS` line is probably also tied to the 0xA15008 register in the MD area that seems to stop the SVP chip at some points during Virtua Racing operation - will research on this at some point).
-
-#### IRAM access measurements
-
-Some SSP1601 instructions allow reading from program memory (IRAM or ROM). By measuring these, the difference in speed between IRAM and ROM access can become clear. While usually reading from ROM involves a whole instruction cycle of 216ns, IRAM reads seem to take around 70ns (also affecting the speed of surrounding instructions involved in the process). Please check section 2 in **Timing quirks** for more information.
 
 ### Current emulation support
 
@@ -92,7 +100,7 @@ Thus disabling all interrupts and effectively halting the CPU. At that moment, t
 
 *Note 3: these were measured by hand so they're not to be taken 100% accurate, more like a measure of how the DSP behaves within the SVP chip and if there are differences in how each instruction runs*
 
-**One execution cycle (executed in ROM) seems to equal 216ns**
+**One execution cycle (executed in ROM) seems to equal 216ns, while in IRAM seems close to 45ns.**
 
 | Instruction              | Words | Cycles | Notes                                          |
 | -------------------------|-------|--------|------------------------------------------------|
