@@ -92,15 +92,17 @@ Thus disabling all interrupts and effectively halting the CPU. At that moment, t
 
 *Note 3: these were measured by hand so they're not to be taken 100% accurate, more like a measure of how the DSP behaves within the SVP chip and if there are differences in how each instruction runs*
 
-| Instruction              | Words | Cycles | Execution time (ns) | Notes                                          |
-| -------------------------|-------|--------|---------------------|------------------------------------------------|
-| MPYA (rY), (rX)          | 1     | 1      | 216                 |                                                |
-| BRA always, addr         | 2     | 2      | 216 - 216           |                                                |
-| LD rX, imm               | 1     | 1      | 216                 |                                                |
-| LD (rX), imm             | 2     | 2      | 216 - 216           |                                                |
-| LD A, ((rX))             | 1     | 3      | 216 - 216 - 216     | See "Timing quirks" section - point 2          |
-| OP A, (rX+)              | 1     | 1      | 216                 | ALU op, operand in RAM, with address modifier  |
-| OP A, ((rX))             | 1     | 3      | 216 - 216 - 216     | ALU op, operand in ROM                         |
+**One execution cycle (executed in ROM) seems to equal 216ns**
+
+| Instruction              | Words | Cycles | Notes                                          |
+| -------------------------|-------|--------|------------------------------------------------|
+| MPYA (rY), (rX)          | 1     | 1      |                                                |
+| BRA always, addr         | 2     | 2      |                                                |
+| LD rX, imm               | 1     | 1      |                                                |
+| LD (rX), imm             | 2     | 2      |                                                |
+| LD A, ((rX))             | 1     | 3      | See "Timing quirks" section - point 2          |
+| OP A, (rX+)              | 1     | 1      | ALU op, operand in RAM, with address modifier  |
+| OP A, ((rX))             | 1     | 3      | ALU op, operand in ROM                         |
 
 ### Timing quirks
 
@@ -108,7 +110,9 @@ Thus disabling all interrupts and effectively halting the CPU. At that moment, t
 
 Whenever the DSP tries to bring one of the address lines up or down and it's already at that value (i.e.: 0->0 or 1->1), a short burst of the oposite value can be seen for around 24ns (i.e.: 0->0, a short `1` voltage appears for 24ns. I'm taking these into account while measuring the different instructions as it seems to be part of the normal behavior of the ROM adapter inside the DSP.
 
-#### 2. Rollback behavior when reading words from ROM as data - possible pipelining sign?
+#### 2. Pipelining
+
+During the research of these timings, there came up evidences of a basic pipeline execution within the DSP (something that's common in DSPs anyways). Rollback behavior consistent with this is described next. 
 
 Some instructions allow the DSP to read data from ROM directly and copy it to the accumulator register. When that happens, the DSP has to go to the ROM and ask for that data. Take a look at the following routine:
 
@@ -138,7 +142,7 @@ While running this infinite loop, the following timings were measured from the a
 
 Notice how after executing `ld a, ((r0))`, instead of going right ahead to get the data in 0x0408, instead it jumps to the location of the following instruction. Then, at the next 216ns cycle, it goes to 0x0408 to grab the requested data. After that **goes back** to the following instruction and perform its first read **for a second time**, suggesting there was some kind of rollback mechanism at play here.
 
-It seems like there's a basic pipeline process happening within the DSP, that while the first instruction word from `0100` was retrieved the instruction read before was being executed. And after executing it, the processor halted the current instruction read and went back to retrieve the requested data from 0x0408 (last four bits `1000`). Then it went back to continue reading the following instruction (and seemingly having discarded the previously retrieved instruction word, thus "wasting" an extra execution cycle).
+This suggests that a basic pipeline process is happening within the DSP, so while the first instruction word from `0100` was retrieved the instruction read before was being executed. And after executing it, the processor halted the current instruction read and went back to retrieve the requested data from 0x0408 (last four bits `1000`). Then it went back to continue reading the following instruction (and seemingly having discarded the previously retrieved instruction word, thus "wasting" an extra execution cycle).
 
 
 The same behavior happens while reading from IRAM, but the whole process happens faster:
