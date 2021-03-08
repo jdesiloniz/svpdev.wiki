@@ -167,4 +167,6 @@ The same behavior happens while reading from IRAM, but the whole process happens
 | 0101                  | bra always, 0x0400  | 216            |
 | 0000                  | ld r0, 0x00         | 216            |
 
-During IRAM access some address lines went high on their own, but not pointing to any valid value in particular. This whole "burst" lasted 70ns. 
+During IRAM access some address lines went high on their own, but not pointing to any valid value in particular. This whole "burst" lasted 70ns.
+
+Notice that this behavior happens everytime that ROM/IRAM is read as data, independently of whatever the next instruction is. That means that this probably is done to allow RAM inside the DSP to refresh before the next instruction is run (as every read on ROM/IRAM involves a pointer within RAM that's auto-incremented after each access).
