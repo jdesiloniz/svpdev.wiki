@@ -100,17 +100,21 @@ Thus disabling all interrupts and effectively halting the CPU. At that moment, t
 
 *Note 3: these were measured by hand so they're not to be taken 100% accurate, more like a measure of how the DSP behaves within the SVP chip and if there are differences in how each instruction runs*
 
+*Note 4: not all combinations have been tested. i.e.: conditional branching has been tested and results in no cycle increases in branching, so it's assumed to happen this way in all instructions that allow it**
+
 **One execution cycle (executed in ROM) seems to equal 216ns, while in IRAM seems close to 45ns.**
 
 | Instruction              | Words | Cycles | Notes                                          |
 | -------------------------|-------|--------|------------------------------------------------|
 | MPYA (rY), (rX)          | 1     | 1      |                                                |
-| BRA always, addr         | 2     | 2      |                                                |
+| BRA [cond], addr         | 2     | 2      |                                                |
 | LD rX, imm               | 1     | 1      |                                                |
 | LD (rX), imm             | 2     | 2      |                                                |
+| LD RAM[addr], a          | 1     | 1      | i.e.: LD A[0x00], a / LD B[0x00], a            |
 | LD A, ((rX))             | 1     | 3      | See "Timing quirks" section - point 2          |
 | OP A, (rX+)              | 1     | 1      | ALU op, operand in RAM, with address modifier  |
 | OP A, ((rX))             | 1     | 3      | ALU op, operand in ROM                         |
+| MOD [cond], op           | 1     | 1      |                                                |
 
 ### Timing quirks
 
