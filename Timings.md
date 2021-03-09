@@ -165,9 +165,9 @@ The same behavior happens while reading from IRAM, but the whole process happens
 | 0001                  | ld (r0), ...        | 216            |
 | 0010                  | ld (r0), 0x0308     | 216            |
 | 0011                  | ld a, ((r0))        | 216            |
-| 0100                  | bra always,...      | 196            |
-| xxxx                  | gap - IRAM read     | ~70            |
-| 0100                  | bra always,...      | 196            |
+| 0100                  | bra always,...      | 216            |
+| xxxx                  | gap - IRAM read     | ~30            |
+| 0100                  | bra always,...      | 216            |
 | 0101                  | bra always, 0x0400  | 216            |
 | 0000                  | ld r0, 0x00         | 216            |
 
