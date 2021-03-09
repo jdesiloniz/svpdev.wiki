@@ -19,10 +19,10 @@ On its own, the DSP inside the SVP chip can address 64 KWords of code, that can 
 Basic instruction cycle timings were measured using an oscilloscope. All the following timings were based on the `MPYA` instruction that, according to the SSP1601 datasheet, takes a single instruction cycle to execute. Routines that executed the same instructions over and over were used to measure the timings when running over ROM, while a different approach was used for IRAM instructions (i.e.: running a definite set of instructions on IRAM, then going back to ROM space and compare timings). The following values were found:
 
 - ROM: 216ns.
-- IRAM: ~45ns (see note below).
+- IRAM: ~44ns (see note below).
 - IROM: assumed to be the same as IRAM (see following sub-section "Real-life situation").
 
-Note: IRAM timings seemed variable, running 3 instructions took 53ns each, while 16 instructions took 45ns each. Probably the jump from IRAM to ROM space had an overhead that influenced more in the former case than the latter. Also note that the latter figure closely matches the assumed 23MHz frequency that's assumed for the DSP inside the SVP chip.
+Note: IRAM timings seemed variable, running 3 instructions took 53ns each, while 16 instructions took 45ns each and 64 took 43.75ns. Probably the jump from IRAM to ROM space had an overhead that influenced more in the former case than the latter. Also note that the latter figure closely matches the assumed 23MHz frequency that's assumed for the DSP inside the SVP chip.
 
 #### Real-life situation
 
