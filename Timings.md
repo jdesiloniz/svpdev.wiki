@@ -94,13 +94,13 @@ Thus disabling all interrupts and effectively halting the CPU. At that moment, t
 
 ### Figures
 
-*Note: according to the SSP1601 datasheet, MPYA is run in a single instruction-cycle, so I'll be basing the comparisons on the timings of that instruction*
+*Note: according to the SSP1601 datasheet, MPYA is run in a single instruction-cycle, so I'll be basing the comparisons on the timings of that instruction.*
 
-*Note 2: these numbers are purposedly ignoring accesses from the 68000 side to the ROM *
+*Note 2: these numbers are purposedly ignoring accesses from the 68000 side to the ROM.*
 
-*Note 3: these were measured by hand so they're not to be taken 100% accurate, more like a measure of how the DSP behaves within the SVP chip and if there are differences in how each instruction runs*
+*Note 3: these were measured by hand so they're not to be taken 100% accurate, more like a measure of how the DSP behaves within the SVP chip and if there are differences in how each instruction runs.*
 
-*Note 4: not all combinations have been tested. i.e.: conditional branching has been tested and results in no cycle increases in branching, so it's assumed to happen this way in all instructions that allow it**
+*Note 4: not all combinations have been tested. i.e.: conditional branching has been tested and results in no cycle increases in branching, so it's assumed to happen this way in all instructions that allow it.**
 
 **One execution cycle (executed in ROM) seems to equal 216ns, while in IRAM seems close to 45ns.**
 
