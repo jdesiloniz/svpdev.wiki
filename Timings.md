@@ -100,9 +100,9 @@ Thus disabling all interrupts and effectively halting the CPU. At that moment, t
 
 *Note 3: these were measured by hand so they're not to be taken 100% accurate, more like a measure of how the DSP behaves within the SVP chip and if there are differences in how each instruction runs.*
 
-*Note 4: not all combinations have been tested. i.e.: conditional branching has been tested and results in no cycle increases in branching, so it's assumed to happen this way in all instructions that allow it.**
+*Note 4: not all combinations have been tested. i.e.: conditional branching has been tested and results in no cycle increases in branching, so it's assumed to happen this way in all instructions that allow it.*
 
-**One execution cycle (executed in ROM) seems to equal 216ns, while in IRAM seems close to 45ns.**
+One execution cycle (executed in ROM) seems to equal **216 ns**, while in IRAM seems close to **45 ns**.
 
 | Instruction              | Words | Cycles | Notes                                          |
 | -------------------------|-------|--------|------------------------------------------------|
