@@ -6,4 +6,4 @@ Here I plan to document most stuff I find while researching the SVP chip.
 
 * [Internal Boot ROM](Internal-ROM)
 * [Instruction timings](Timings)
-* [External-registers-behaviour](External registers behaviour)
+* [External registers behaviour](External-registers-behaviour)
