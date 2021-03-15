@@ -31,4 +31,4 @@ _(Note: this still requires lots of additional testing, please take the followin
 | dw 0x940C                | 0x0000   | -        |
 | dw 0x940D                | 0x0500   | A, 8     |
 
-Also I noticed that bit 7 was activating or deactivating during different executions of the same instructions. I'm not sure if there's a pattern for this. Notaz's docs assure that the flag for that bit is `IE`, so it could be that an interrupt was being handle (the [internal boot ROM](Internal-ROM) within the SVP chip manually sets the interrupt flag after handling one, could that be the case?).
+Also I noticed that bit 7 was activating or deactivating during different executions of the same instructions. I'm not sure if there's a pattern for this. Notaz's docs assure that the flag for that bit is `IE`, so it could be that an interrupt was being handled (the [internal boot ROM](Internal-ROM) within the SVP chip manually sets the interrupt flag after handling one, could that be the case?).
