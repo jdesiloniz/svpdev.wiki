@@ -4,7 +4,27 @@ This document attempts to cover all condition flags used by the DSP, including t
 
 _Note: Even though the goal is to cover all information about them (including what's currently understood) in order to serve as a programming guide, I'll first focus on what unknowns I can verify by testing on real hardware.
 
-## Setting and resetting flags
+## Condition flags
+
+The ST register contains multiple bits that toggle after some operations are run. Some of these were very well known (the "zero" and "negative" flags - used frequently in Virtua Racing) but others weren't. This section will try to cover them all. Here's what the ST register looks like (according to the current documentation available):
+
+| F  | E  | D  | C  | B    | A    | 9  | 8  | 7  | 6   | 5   | 4  | 3  | 2   | 1   | 0   |
+| N  | OV | Z  | L  | USR1 | USR0 | ?  | OP | ?  | ST6 | ST5 | ?  | ?  | RPL | RPL | RPL |
+
+- **N**: Negative. Active when an operation causes the accumulator become negative (i.e.: `0x0000 - 0x0001`).
+- **OV**: Overflow. When an operation causes the accumulator to cross the threshold of two's integer sign. (i.e.: `0x7FFF + 0x0001` / `0x8000 + 0x0001`).
+- **Z**: Zero. When an operation causes the accumulator to become zero.
+- **L**: Integer overflow. When an operation causes the accumulator to overflow beyond the 16-bit integer limit. (i.e.: `0xFFFF + 0x0001`).
+- **USR1 and USR0**: User Inputs. Wired to an external pin in the DSP, the SVP can send signals to the DSP through these bits. I've seen USR0 being activated on its own, still not sure in which situations. Never saw USR1 go active yet.
+- ST9: unknown.
+- **OP**: Overflow protection. When toggled by the developer, operations that overflow beyond two's integer sign won't have effect (i.e.: `0x7FFF + 0x0001 = 0x7FFF`). It seems that even when toggled, **OV** flag will become active after the operation finishes.
+- **ST6 and ST5**: User outputs. Allow the developer to send signals to the circuitry external to the DSP. In this case these are extensively used by the memory adapter logic outside the DSP, accessible through the [external registers](External-registers-behaviour).
+- ST4 and ST3: Unknown. Probably extension bits to **RPL**, still to be tested.
+- **RPL**: Pointer Register Loop. When toggled they allow to modify the behavior of rX registers when accessed using modulo-increment/modulo-decrement address modes. When equal to 0, modulo-increment/decrement will add or substract one from the pointer address. When different than 0, a power of two will be used (i.e.: 011 will add or substract 8 to the pointer after the memory address).
+
+*Note*: CD2450 has a carry flag that allows to keep track of 32-bit operations that overflow from the lower word of the accumulator (EXT7) to the higher word (A). This doesn't seem to be the case in this one, which kind of makes sense: the lower word is external to the DSP, as opposed as CD2450 where it's internal and accessible like any other internal register.
+
+## Setting and resetting state flags
 
 The `MOD F` instruction allows the DSP to set or reset the state flags in the ST register. The [SSP16ASM assembler](https://github.com/jdesiloniz/svpdev/tree/master/tools/ssp16asm) currently support a few of them, but more flags (and therefore instruction variations) actually exist.
 
