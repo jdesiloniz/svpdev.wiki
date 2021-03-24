@@ -1,5 +1,3 @@
-# Condition flags
-
 This document attempts to cover all condition flags used by the DSP, including those not used by Virtua Racing (and thus not currently emulated).
 
 _Note: Even though the goal is to cover all information about them (including what's currently understood) in order to serve as a programming guide, I'll first focus on what unknowns I can verify by testing on real hardware.
