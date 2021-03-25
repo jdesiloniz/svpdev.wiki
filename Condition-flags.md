@@ -18,7 +18,7 @@ The ST register contains multiple bits that toggle after some operations are run
 - ST9: unknown.
 - **OP**: Overflow protection. When toggled by the developer, operations that overflow beyond two's integer sign won't have effect (i.e.: `0x7FFF + 0x0001 = 0x7FFF`). It seems that even when toggled, **OV** flag will become active after the operation finishes.
 - **ST6 and ST5**: User outputs. Allow the developer to send signals to the circuitry external to the DSP. In this case these are extensively used by the memory adapter logic outside the DSP, accessible through the [external registers](External-registers-behaviour).
-- ST4 and ST3: Unknown. Probably extension bits to **RPL**, still to be tested.
+- ST4 and ST3: Unknown. Confirmed that these bits don't affect to RPL (they don't have extra features for RPL like CD2450).
 - **RPL**: Pointer Register Loop. When toggled they allow to modify the behavior of rX registers when accessed using modulo-increment/modulo-decrement address modes. When equal to 0, modulo-increment/decrement will add or substract one from the pointer address. When different than 0, a power of two will be used (i.e.: 011 will add or substract 8 to the pointer after the memory address).
 
 *Note*: CD2450 has a carry flag that allows to keep track of 32-bit operations that overflow from the lower word of the accumulator (EXT7) to the higher word (A). This doesn't seem to be the case in this one, which kind of makes sense: the lower word is external to the DSP, as opposed as CD2450 where it's internal and accessible like any other internal register.
@@ -51,3 +51,38 @@ _(Note: this still requires lots of additional testing, please take the followin
 | dw 0x940D                | 0x0500   | A, 8     |
 
 Also I noticed that bit 7 was activating or deactivating during different executions of the same instructions. I'm not sure if there's a pattern for this. Notaz's docs assure that the flag for that bit is `IE`, so it could be that an interrupt was being handled (the [internal boot ROM](Internal-ROM) within the SVP chip manually sets the interrupt flag after handling one, could that be the case?).
+
+## Use in conditional branching
+
+Some of these conditional flags can be used for conditional branching. Virtua Racing only uses `Z` and `N` so these are the only flags emulated for the entire branching instructions. These instructions include 5 bits in its opcode to define these conditions. i.e.:
+
+`BRA cond, addr`:
+
+| F | E | D | C | B | A | 9 | 8 | 7 | 6 | 5 | 4 | 3 | 2 | 1 | 0 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 1 | 0 | 0 | 1 | 1 | 0 | C | C | C | C | C | 0 | 0 | 0 | 0 |
+
+The following values for C[4:0] have been verified:
+
+| C[4:0] | Condition | Notes    									   |
+| -------|-----------|-------------------------------------------------|
+| 00000  | always    |          									   |
+| 00010  | ?         | Unknown what condition flag is this related to. |
+| 00100  | usr0=0    | Unverified (see note below) 					   |
+| 00110  | usr1=0    | Unverified (see note below) 					   |
+| 01000  | l=0       |    											   |
+| 01010  | z=0       |    											   |
+| 01100  | ov=0      |    											   |
+| 01110  | n=0       |    											   |
+| 10000  | never     |          									   |
+| 10010  | ?         | Unknown what condition flag is this related to. |
+| 10100  | usr0=0    | Unverified (see note below) 					   |
+| 10110  | usr1=0    | Unverified (see note below) 					   |
+| 11000  | l=0       |    											   |
+| 11010  | z=0       |    											   |
+| 11100  | ov=0      |    											   |
+| 11110  | n=0       |    											   |
+
+*Note: the ones marked for usr0/1 haven't been verified as they depend on signals that are triggered by the SVP on its own. I've assumed these are the ones here as the rest seemed to follow the same order as the flags in the ST register (as they do in CD2450)*
+
+*Note 2: the last bit in all of these is zero. I've included the bit as it seems weird that they somehow left the condition flag in the middle of a nibble. But CD2450 only uses 4 bits for its conditional branching and I think I'll assume that's the case here too.*
