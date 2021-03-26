@@ -6,9 +6,9 @@ _Note: Even though the goal is to cover all information about them (including wh
 
 The ST register contains multiple bits that toggle after some operations are run. Some of these were very well known (the "zero" and "negative" flags - used frequently in Virtua Racing) but others weren't. This section will try to cover them all. Here's what the ST register looks like (according to the current documentation available):
 
-| F  | E  | D  | C  | B    | A    | 9  | 8  | 7  | 6   | 5   | 4  | 3  | 2   | 1   | 0   |
-|----|----|----|----|------|------|----|----|----|-----|-----|----|----|-----|-----|-----|
-| N  | OV | Z  | L  | USR1 | USR0 | ?  | OP | ?  | ST6 | ST5 | ?  | ?  | RPL | RPL | RPL |
+| F  | E  | D  | C  | B    | A    | 9    | 8  | 7  | 6   | 5   | 4  | 3  | 2   | 1   | 0   |
+|----|----|----|----|------|------|------|----|----|-----|-----|----|----|-----|-----|-----|
+| N  | OV | Z  | L  | USR1 | USR0 | MACS | OP | IE | ST6 | ST5 | ?  | ?  | RPL | RPL | RPL |
 
 - **N**: Negative. Active when an operation causes the accumulator become negative (i.e.: `0x0000 - 0x0001`).
 - **OV**: Overflow. When an operation causes the accumulator to cross the threshold of two's integer sign. (i.e.: `0x7FFF + 0x0001` / `0x8000 + 0x0001`).
