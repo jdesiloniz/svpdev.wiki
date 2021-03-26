@@ -13,11 +13,11 @@ The ST register contains multiple bits that toggle after some operations are run
 - **N**: Negative. Active when an operation causes the accumulator become negative (i.e.: `0x0000 - 0x0001`).
 - **OV**: Overflow. When an operation causes the accumulator to cross the threshold of two's integer sign. (i.e.: `0x7FFF + 0x0001` / `0x8000 + 0x0001`).
 - **Z**: Zero. When an operation causes the accumulator to become zero.
-- **L**: Integer overflow. When an operation causes the accumulator to overflow beyond the 16-bit integer limit. (i.e.: `0xFFFF + 0x0001`).
+- **L**: Integer carry. When an operation causes the accumulator to overflow beyond the 16-bit integer limit. (i.e.: `0xFFFF + 0x0001`).
 - **USR1 and USR0**: User Inputs. Wired to an external pin in the DSP, the SVP can send signals to the DSP through these bits. **USR0** toggles at every read of the ST register from the DSP side (i.e.: first ST read will yield USR0 as 0, next one will be 1, following one will be 0, etc...). I've never seen USR1 active.
 - MAC Shift enable: when active, multiplication results get shifted once to the right, to compensate for the skewed results we get from the multiplier (by default this is 0 and every multiplication result gets also multiplied by 2). For some reason, Virtua Racing doesn't use this flag and shifts every result right once (thus probably wasting one cycle).
 - **OP**: Overflow protection. When toggled by the developer, operations that overflow beyond two's integer sign won't have effect (i.e.: `0x7FFF + 0x0001 = 0x7FFF`). It seems that even when toggled, **OV** flag will become active after the operation finishes.
-- IE: when written to activates [interrupts](Interrupts). When read, it always returns zero.
+- **IE**: when written to activates [interrupts](Interrupts). When read, it always returns zero.
 - **ST6 and ST5**: User outputs. Allow the developer to send signals to the circuitry external to the DSP. In this case these are extensively used by the memory adapter logic outside the DSP, accessible through the [external registers](External-registers-behaviour).
 - ST4 and ST3: Unknown. Confirmed that these bits don't affect to RPL (they don't have extra features for RPL like CD2450), also unrelated with interrupt handling.
 - **RPL**: Pointer Register Loop. When toggled they allow to modify the behavior of rX registers when accessed using modulo-increment/modulo-decrement address modes. When equal to 0, modulo-increment/decrement will add or substract one from the pointer address. When different than 0, a power of two will be used (i.e.: 011 will add or substract 8 to the pointer after the memory address).
