@@ -11,7 +11,7 @@ The DSP inside the SVP chip has 3 interrupt request pins that can be activated f
 
 ## Interrupt handling and behavior
 
-Interrupts are disabled by default. They also are automatically disabled after each time the vector interrupt (I guess to prevent other interrupts to mess with the interrupt handlers), so they need to be enabled again if required (by calling `mod f, setie` of setting bit 7 of the `ST` register).
+Interrupts are disabled by default. They also are automatically disabled after each time the vector interrupt (to prevent other interrupts to mess with the interrupt handlers), so they need to be enabled again if required (by calling `mod f, setie` of directly setting bit 7 of the `ST` register). It's been suggested that they can be activated/deactivated from the Mega Drive side, but this is still untested.
 
 It seems the SVP don't like running too many interrupts continuously and resets itself after a few seconds of handling those (probably for over-calling `RET`?).
 
