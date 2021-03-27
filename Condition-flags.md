@@ -6,9 +6,9 @@ _Note: Even though the goal is to cover all information about them (including wh
 
 The ST register contains multiple bits that toggle after some operations are run. Some of these were very well known (the "zero" and "negative" flags - used frequently in Virtua Racing) but others weren't. This section will try to cover them all. Here's what the ST register looks like (according to the current documentation available):
 
-| F  | E  | D  | C  | B    | A    | 9    | 8  | 7  | 6   | 5   | 4  | 3  | 2   | 1   | 0   |
-|----|----|----|----|------|------|------|----|----|-----|-----|----|----|-----|-----|-----|
-| N  | OV | Z  | L  | USR1 | USR0 | MACS | OP | IE | ST6 | ST5 | ?  | ?  | RPL | RPL | RPL |
+| F  | E  | D  | C  | B    | A    | 9    | 8  | 7  | 6   | 5   | 4   | 3   | 2   | 1   | 0   |
+|----|----|----|----|------|------|------|----|----|-----|-----|-----|-----|-----|-----|-----|
+| N  | OV | Z  | L  | USR1 | USR0 | MACS | OP | IE | ST6 | ST5 | RB1 | RB0 | RPL | RPL | RPL |
 
 - **N**: Negative. Active when an operation causes the accumulator become negative (i.e.: `0x0000 - 0x0001`).
 - **OV**: Overflow. When an operation causes the accumulator to cross the threshold of two's integer sign. (i.e.: `0x7FFF + 0x0001` / `0x8000 + 0x0001`).
@@ -19,7 +19,7 @@ The ST register contains multiple bits that toggle after some operations are run
 - **OP**: Overflow protection. When toggled by the developer, operations that overflow beyond two's integer sign won't have effect (i.e.: `0x7FFF + 0x0001 = 0x7FFF`). It seems that even when toggled, **OV** flag will become active after the operation finishes.
 - **IE**: when written to activates [interrupts](Interrupts). When read, it always returns zero.
 - **ST6 and ST5**: User outputs. Allow the developer to send signals to the circuitry external to the DSP. In this case these are extensively used by the memory adapter logic outside the DSP, accessible through the [external registers](External-registers-behaviour).
-- ST4 and ST3: Unknown. Confirmed that these bits don't affect to RPL (they don't have extra features for RPL like CD2450), also unrelated with interrupt handling.
+- **RB1/RB0**: Allow extending the default address for RAM bank addressing through registers r3 and r7. i.e.: having (r3|10) together with RB[1:0]=11, that addressing will point to RAM Bank 0 address 1100, allowing 16 different addresses to be used as a "stack" or direct register of sorts.
 - **RPL**: Pointer Register Loop. When toggled they allow to modify the behavior of rX registers when accessed using modulo-increment/modulo-decrement address modes. When equal to 0, modulo-increment/decrement will add or substract one from the pointer address. When different than 0, a power of two will be used (i.e.: 011 will add or substract 8 to the pointer after the memory address).
 
 *Note*: CD2450 has a carry flag that allows to keep track of 32-bit operations that overflow from the lower word of the accumulator (EXT7) to the higher word (A). This doesn't seem to be the case in this one, which kind of makes sense: the lower word is external to the DSP, as opposed as CD2450 where it's internal and accessible like any other internal register.
