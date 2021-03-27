@@ -59,27 +59,27 @@ Some of these conditional flags can be used for conditional branching. Virtua Ra
 
 | F | E | D | C | B | A | 9 | 8 | 7 | 6 | 5 | 4 | 3 | 2 | 1 | 0 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0 | 1 | 0 | 0 | 1 | 1 | 0 | C | C | C | C | C | 0 | 0 | 0 | 0 |
+| 0 | 1 | 0 | 0 | 1 | 1 | 0 | F | 0 | C | C | C | 0 | 0 | 0 | 0 |
 
-The following values for C[4:0] have been verified:
+The following values for F and C[2:0] have been verified:
 
-| C[4:0] | Condition | Notes    									   |
-| -------|-----------|-------------------------------------------------|
-| 00000  | always    |          									   |
-| 00010  | ?         | Unknown what condition flag is this related to. |
-| 00100  | usr0=0    |                            					   |
-| 00110  | usr1=0    |                           					   |
-| 01000  | l=0       |    											   |
-| 01010  | z=0       |    											   |
-| 01100  | ov=0      |    											   |
-| 01110  | n=0       |    											   |
-| 10000  | never     |          									   |
-| 10010  | ?         | Unknown what condition flag is this related to. |
-| 10100  | usr0=0    |                             					   |
-| 10110  | usr1=0    |                            					   |
-| 11000  | l=0       |    											   |
-| 11010  | z=0       |    											   |
-| 11100  | ov=0      |    											   |
-| 11110  | n=0       |    											   |
+| F | C[2:0] | Condition | Notes    									   |
+| --| ---- --|-----------|-------------------------------------------------|
+| 0 | 000    | always    |          									   |
+| 0 | 001    | ?         | Unknown what condition flag is this related to. |
+| 0 | 010    | usr0=0    |                            					   |
+| 0 | 011    | usr1=0    |                           					   |
+| 0 | 100    | l=0       |    											   |
+| 0 | 101    | z=0       |    											   |
+| 0 | 110    | ov=0      |    											   |
+| 0 | 111    | n=0       |    											   |
+| 1 | 000    | never     | Unverified    									   |
+| 1 | 001    | ?         | Unknown what condition flag is this related to. |
+| 1 | 010    | usr0=1    |                             					   |
+| 1 | 011    | usr1=1    |                            					   |
+| 1 | 100    | l=1       |    											   |
+| 1 | 101    | z=1       |    											   |
+| 1 | 110    | ov=1      |    											   |
+| 1 | 111    | n=1       |    											   |
 
 *Note 1: the last bit in all of these is zero. I've included the bit as it seems weird that they somehow left the condition flag in the middle of a nibble. But CD2450 only uses 4 bits for its conditional branching and I think I'll assume that's the case here too.*
