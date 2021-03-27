@@ -73,7 +73,7 @@ The following values for F and C[2:0] have been verified:
 | 0 | 101    | z=0       |    											   |
 | 0 | 110    | ov=0      |    											   |
 | 0 | 111    | n=0       |    											   |
-| 1 | 000    | never     |          									   |
+| 1 | 000    | never     | Not totally verified  								   |
 | 1 | 001    | ?         | Unknown what condition flag is this related to. |
 | 1 | 010    | usr0=1    |                             					   |
 | 1 | 011    | usr1=1    |                            					   |
