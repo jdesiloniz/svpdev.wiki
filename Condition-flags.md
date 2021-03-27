@@ -81,5 +81,3 @@ The following values for F and C[2:0] have been verified:
 | 1 | 101    | z=1       |    											   |
 | 1 | 110    | ov=1      |    											   |
 | 1 | 111    | n=1       |    											   |
-
-*Note 1: the last bit in all of these is zero. I've included the bit as it seems weird that they somehow left the condition flag in the middle of a nibble. But CD2450 only uses 4 bits for its conditional branching and I think I'll assume that's the case here too.*
