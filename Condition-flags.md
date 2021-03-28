@@ -15,7 +15,7 @@ The ST register contains multiple bits that toggle after some operations are run
 - **Z**: Zero. When an operation causes the accumulator to become zero.
 - **L**: Integer carry. When an operation causes the accumulator to overflow beyond the 16-bit integer limit. (i.e.: `0xFFFF + 0x0001`).
 - **USR1 and USR0**: User Inputs. Wired to an external pin in the DSP, the SVP can send signals to the DSP through these bits. **USR0** toggles at every read of the ST register from the DSP side (i.e.: first ST read will yield USR0 as 0, next one will be 1, following one will be 0, etc...). I've never seen USR1 active.
-- *MAC Shift*: when set to 0, results from product register gets shifted left once when loaded to the accumulator register (i.e.: after executing `mpya`, `mpys`, `add a, p`...), LSB in the result being filled as `o`. Otherwise, results from the product register are copied as it is. Virtua Racing seems to keep it active (set to 0).
+- **MAC Shift**: when set to 0, results from product register gets shifted left once when loaded to the accumulator register (i.e.: after executing `mpya`, `mpys`, `add a, p`...), LSB in the result being filled as `o`. Otherwise, results from the product register are copied as it is. Virtua Racing seems to keep it active (set to 0).
 - **OP**: Overflow protection. When toggled by the developer, operations that overflow beyond two's integer sign won't have effect (i.e.: `0x7FFF + 0x0001 = 0x7FFF`). It seems that even when toggled, **OV** flag will become active after the operation finishes.
 - **IE**: when written to activates [interrupts](Interrupts). When read, it always returns zero.
 - **ST6 and ST5**: User outputs. Allow the developer to send signals to the circuitry external to the DSP. In this case these are extensively used by the memory adapter logic outside the DSP, accessible through the [external registers](External-registers-behaviour).
@@ -45,7 +45,7 @@ _(Note: this still requires lots of additional testing, please take the followin
 
 Some of these conditional flags can be used for conditional branching. Virtua Racing only uses `Z` and `N` so these are the only flags emulated for the entire branching instructions. These instructions include 5 bits in its opcode to define these conditions. i.e.:
 
-`BRA cond, addr`:
+`BRA cond, addr`
 
 | F | E | D | C | B | A | 9 | 8 | 7 | 6 | 5 | 4 | 3 | 2 | 1 | 0 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
