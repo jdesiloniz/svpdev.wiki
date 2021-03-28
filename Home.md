@@ -9,3 +9,4 @@ Here I plan to document most stuff I find while researching the SVP chip.
 * [External registers behaviour](External-registers-behaviour)
 * [Condition flags](Condition-flags)
 * [Interrupts](Interrupts)
+* [Unused Virtua Racing test code](Unused-Virtua-Racing-test-code)
