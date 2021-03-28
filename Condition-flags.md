@@ -64,15 +64,15 @@ The following values for F and C[2:0] have been verified:
 | F | C[2:0] | Condition | Notes    									   |
 | --| -------|-----------|-------------------------------------------------|
 | 0 | 000    | always    |          									   |
-| 0 | 001    | ?         | Unknown what condition flag is this related to. |
+| 0 | 001    | reserved  | No effect.                                      |
 | 0 | 010    | usr0=0    |                            					   |
 | 0 | 011    | usr1=0    |                           					   |
 | 0 | 100    | l=0       |    											   |
 | 0 | 101    | z=0       |    											   |
 | 0 | 110    | ov=0      |    											   |
 | 0 | 111    | n=0       |    											   |
-| 1 | 000    | never     | Not totally verified  								   |
-| 1 | 001    | ?         | Unknown what condition flag is this related to. |
+| 1 | 000    | always    | Not totally verified  								   |
+| 1 | 001    | reserved  | No effect.                                        |
 | 1 | 010    | usr0=1    |                             					   |
 | 1 | 011    | usr1=1    |                            					   |
 | 1 | 100    | l=1       |    											   |
