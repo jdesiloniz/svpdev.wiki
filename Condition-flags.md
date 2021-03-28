@@ -30,24 +30,16 @@ What follows are some test of the instruction and unmapped opcodes that I used a
 
 _(Note: this still requires lots of additional testing, please take the following with a heavy grain of salt)_
 
-| Instruction              | ST after | Set bits |
-| -------------------------|----------|----------|
-| mod f, setie             | 0x0000   | -        |
-| mod f, resie             | 0x0000   | -        |
-| mod f, setop             | 0x0100   | 8        |
-| mod f, resop             | 0x0000   | -        |
-| mod f, setl              | 0x1000   | C        |
-| mod f, resl              | 0x0000   | -        |
-| mod f, set               | 0x1100   | C, A     |
-| mod f, res               | 0x0000   | -        |
-| dw 0x9400                | 0x0000   | -        |
-| dw 0x9401                | 0x0000   | -        |
-| dw 0x9406                | 0x0400   | -        |
-| dw 0x9407                | 0x1000   | C        |
-| dw 0x940A                | 0x0000   | -        |
-| dw 0x940B                | 0x1000   | C, A     |
-| dw 0x940C                | 0x0000   | -        |
-| dw 0x940D                | 0x0100   | 8        |
+| Instruction              | Effect                    | Set bits                              |
+| -------------------------|---------------------------|---------------------------------------|
+| mod f, setie             | set interrupt enable      | IE bit is not readable in ST register |
+| mod f, resie             | reset interrupt enable    | -                                     |
+| mod f, setop             | set overflow protection   | 8                                     |
+| mod f, resop             | reset overflow protection | -                                     |
+| mod f, setl              | set carry flag            | C                                     |
+| mod f, resl              | reset carry flag          | -                                     |
+| mod f, set               | set IE, OP, and L         | C, 8                                  |
+| mod f, res               | reset IE, OP and L        | -                                     |
 
 ## Use in conditional branching
 
