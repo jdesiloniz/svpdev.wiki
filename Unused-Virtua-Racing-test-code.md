@@ -18,6 +18,8 @@ IMHO these tests were used while the chip was still in development.
 
 I haven't divided these in sections because I don't understand the purpose of some of these routines. But I've commented code as much as possible. Please take some of the following with a grain of salt.
 
+*Note: I recommend copying this to a text editor if you're planning to take a deep look into this!*
+
 ```
 c000	4EF9 													# this wasn't even in my disassembly, but it makes sense to me to have it here just in case it means anything
 c001	0001
