@@ -9,7 +9,7 @@ The following disassembly comes from the final part of the SVP code in Virtua Ra
 - Writes from ROM to DRAM.
 - Sync communication between SVP and MD through EXT0 and EXT3.
 
-These tests are called by the MD side in the COMM TEST found in VR cartridge.
+These tests are called by the MD side in the COMM TEST found in VR cartridge (they can be run by having a PAD with all button pressed - included 4 directional arrows - in the A connector while booting the game up).
 
 *Note: some routines store what seems to be a status code in A register, 0001 meaning success and 0002 an error (0000 is also used).*
 *Note 2: in some areas, two letters code are used like in Virtua Racing and the [Internal ROM](Internal-ROM), i.e.: "GO", "OK", or "T".*
