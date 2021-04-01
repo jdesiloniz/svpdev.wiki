@@ -1,886 +1,1140 @@
-## Contents
+# Introduction
 
+Virtua Racing contains a test mode that can be run by booting-up the game while pressing all buttons (including 4 directional buttons at the same time) of a game pad connected to PAD A while booting the game up. SEGA probably had dongles made up to achieve this (it's pretty easy to build this at home too, just connecting the required signals to ground). I've always been curious about what was being tested here, so I've spent some time taking a look at the code.
 
-The following disassembly comes from the final part of the SVP code in Virtua Racing (E). It contains LOTS of test code that seems to be testing crucial areas of the external circuitry around the DSP inside the SVP code. In some cases it performs the same tests multiple times (i.e.: 255 times). Areas covered include:
+What follows is an analysis of the test code in both sides, also on how the tests are run and structured, to the best of my abilities. There might be some mistakes, please let me know if I got something wrong.
 
-- Reads from ROM from both the DSP and [Programmable Memory](External-registers-behavior).
-- Writes to RAM Banks.
-- Different write modes through Programmable memory (i.e.: overwrites).
-- Writes from ROM to DRAM.
-- Sync communication between SVP and MD through EXT0 and EXT3.
+# Test structure
 
-These tests are called by the MD side in the COMM TEST found in VR cartridge (they can be run by having a PAD with all button pressed - included 4 directional arrows - in the A connector while booting the game up).
+This section will be focused on how these tests are laid out, more than what's being tested.
 
-*Note: some routines store what seems to be a status code in A register, 0001 meaning success and 0002 an error (0000 is also used).*
-*Note 2: in some areas, two letters code are used like in Virtua Racing and the [Internal ROM](Internal-ROM), i.e.: "GO", "OK", or "T".*
+## Mega Drive side
 
-## Disassembly
+### Test initialization
 
-I haven't divided these in sections because I don't understand the purpose of some of these routines. But I've commented code as much as possible. Please take some of the following with a grain of salt.
+Test code entry point is 0x18000 in MD ROM space. After cleaning registers, stack, the whole DRAM and initializing other hardware stuff (VDP, pads for some reason, even if they aren't used...); the code does a first communication attempt with the SVP side (any error in the checks results in the tests ending with a "COMMUNICATION ERROR"):
 
-*Note: I recommend copying this to a text editor if you're planning to take a deep look into this!*
+- MD sends 0xFFFF to SVP
+- expects a 0x0000 response from it.
+- MD sends 0x5356 ("SV") to SVP side.
+- expects a 0x4F4B ("OK") response from it.
+
+Given that the tests have passed correctly, some stuff is done with the Z80 (it's initialized with some code that can be found in address 0x1B428). I don't know what this it about, if it's meant to avoid the Z80 get in the way or something. Maybe at some point in the future I'll try to disassemble that part too. There's also a delay set into place (a loop with a counter of 200) before the test continues.
+
+After that, the same "conversation" above between MD and SVP sides happens before the tests are allowed, which leads me to believe that this is intended to be a handshake at some points of these tests (funnily, this is copy-pasted instead of using a subroutine or a branch :shrugs:).
+
+### Test indices table and test execution process
+
+At address 0x1B324 there's a table containing the index of each test to be run (as a long word), and the address containing the code of the test itself (as another long word). These are the contents of the table:
+
+| Index | Entry point | Title                   |
+| ------|-------------| ------------------------|
+| 0000  | 0x1BC62     | 0 :ROM CHECKSUM         | 
+| 0001  | 0x1BC9A     | 1 :DRAM R/W 	        | 
+| 0002  | 0x1BF4C     | 2 :DSP ROM RD           |
+| 0003  | 0x1BF32     | 3 :DSP DRAM R/W         |
+| 0004  | 0x1BF38     | 4 :DSP IRAM R/W         |
+| 0005  | 0x1BFAC     | 5 :DSP DRAM OVER WRITE  |
+| 0006  | 0x1BF3E     | 6 :DSP POINTER          |
+
+Before all tests are run, initialization data is put into DRAM:
 
 ```
-c000	4EF9 													# this wasn't even in my disassembly, but it makes sense to me to have it here just in case it means anything
-c001	0001
-c002	8300
-c003	0000
-		
-c004 -- 4C00 C200                   bra   0xc200 				# initial point of this set of tests?
+; The following subroutine copies the following values from DRAM 0x180002/0x300004:
+; 000F00FF
+; 00F00FF0
+; 00F00F0F
+; continously for 0x1550 times
+sub_1B2F4:
+                movem.l d0-d4/a0,-(sp) 	; backs up d0-d4 and a0
+                move.l  #off_F00FF,d0
+                move.l  #$F00FF0,d1
+                move.l  #$F000F0F,d2
+                move.w  #$1550,d3
+                lea     ($300004).l,a0 	; pointer to DRAM 180002/300004
+loc_1B314:                             
+                move.l  d0,(a0)+
+                move.l  d1,(a0)+
+                move.l  d2,(a0)+
+                dbf     d3,loc_1B314 	; keep copying weird values to DRAM
+                movem.l (sp)+,d0-d4/a0 	; restore d0-d4, a0
+                rts 					; go back
 
-c180 -- 46FC  													# M68000 code? definitely not SVP code
-		2700
-		7000
-		2200
-		2400
-		2600
-		2800
-		2A00
-		2C00
-		2E00
-		2040
-		2240
-		2440
-		2640
-		2840
-		2A40
-		2C40
-		4E67
-		4EF9
-		0001
-		B0D4 	
+```
 
-c200 -- 08E0 00E5                   ld    ext6, 0x00e5			# Read from ROM 0x00E5 / 0x01CA
-c202 -- 08E0 0800                   ld    ext6, 0x0800
-c204 -- 000C                        ld    -, ext4
-c205 -- 003C                        ld    a, ext4
-c206 -- A800 1C00                   and   a, 0x1c00				# AND it against 1C00
-c208 -- 0FCB                        ld    B[0xcb], a 			# Store result RAMB[0xCB]
-c209 -- 0840 0000                   ld    st, 0x0000
-c20b -- 0083                        ld    ext0, a 				# Init process for EXT0, similar to the one in internal ROM (the latter is a bit more complex)
-c20c -- 1EF8                        ld    r6, 0xf8 				# R6 points to area to store return addresses from subroutines and ST states
-c20d -- 0D02 FFFC                   ld    (r6), 0xfffc 			# pointer to Reset Interrupt vector
-c20f -- 0B32                        ld    a, ((r6)+!) 			# read value to do nothing with it :shrugs:
-c210 -- 0B32                        ld    a, ((r6)+!) 			# same with int0
-c211 -- 0B32                        ld    a, ((r6)+!) 			# same with int1
-c212 -- 0B32                        ld    a, ((r6)+!)			# same with int2
-c213 -- 0830 0000                   ld    a, 0x0000	
-c215 -- 1430                        ld    r0, a
-c216 -- 1431                        ld    r1, a
-c217 -- 1432                        ld    r2, a
-c218 -- 1530                        ld    r4, a
-c219 -- 1531                        ld    r5, a
-c21a -- 1EF8                        ld    r6, 0xf8 				# init values for pointer registers
-c21b -- 08E0 83FA                   ld    ext6, 0x83fa
-c21d -- 08E0 081C                   ld    ext6, 0x081c 			# rewriting interrupt vectors
-c21f -- 00C0                        ld    ext4, -
-c220 -- 0830 0860                   ld    a, 0x0860 			# A will be "bra always, ..."
-c222 -- 00C3                        ld    ext4, a
-c223 -- 08C0 C8F6                   ld    ext4, 0xc8f6			# IE0 = bra always, 0xC8F6
-c225 -- 00C3                        ld    ext4, a
-c226 -- 08C0 C906                   ld    ext4, 0xc906 			# IE1 = bra always, 0xC906
-c228 -- 00C3                        ld    ext4, a
-c229 -- 08C0 C912                   ld    ext4, 0xc912			# IE2 = bra always, 0xC912
-c22b -- 0830 0000                   ld    a, 0x0000
-c22d -- 0FF8                        ld    B[0xf8], a 			# clear B[F8->FB]
-c22e -- 0FF9                        ld    B[0xf9], a
-c22f -- 0FFA                        ld    B[0xfa], a
-c230 -- 0FFB                        ld    B[0xfb], a
-c231 -- 0840 0000                   ld    st, 0x0000
-c233 -- 030A                        ld    -, (r6--)
-c234 -- 0D02 C238                   ld    (r6), 0xc238 			# point of return for next subroutine is 0xC238
-c236 -- 0860 C289                   bra   0xc289 				# subroutine in C289
+The test execution process happens at offset 0x1B256. For each test the entry point is read (and verified to be sure we don't jump to an even address). After backing up the current state of the registers, the test code jump to that address. The result of each test is stored subsequently in RAM (from address FF311A) and if everything went OK (i.e.: the test code didn't call the subroutine to cause a test error), the hub writes the title of the executed test (and possibly the OK text - I didn't bother much into understanding how it's written to screen). After that, it loops back to the initial subroutine to keep iterating over the table. 
 
-																# The following three routines seem to be callbacks from other routines, checking results
-c238 -- 0013                        ld    x, a
-c239 -- 0830 FFFF                   ld    a, 0xffff 			
-c23b -- E001                        eor   a, x
-c23c -- 4D50 C265                   bra   z, 0xc265				# if A = FFFF, jump to 0xC265
+```
+loc_1B256:
+                bsr.w   sub_1B000  		    ; copies routine for VDP initialization in 18018 to RAM FF1000 for some reason, some tests use it
+                move.w  #1,($FF3116).l
+                bsr.w   sub_1B2F4 			; copy test data to DRAM 0x180002/0x300004 onwards
+                move.l  (a3)+,d0 			; copy test entry point into d0
+                btst    #0,d0 				; is last bit 0?
+                bne.w   loc_1B2E2 			; if not we consider that we've gone over the whole contents of the test table, write TEST END in screen
+                movea.l d0,a0 				; move entry point to a0
+                movem.l d1-a6,-(sp)  		; back up registers in stack
+                jsr     (a0) 				; execute test
+                movem.l (sp)+,d1-a6 		; restore registers from stack
+                move.w  #0,($FF3116).l
+                move.l  (a3)+,d1 			; get test index from table
+                add.l   d1,d1  		        ; increment it
+                lea     ($FF311A).l,a0
+                move.w  d0,(a0,d1.w) 		; store test result in RAM (usually 1 is sucess, 2 is error), with subsequent offsets (FF311A, FF311C...)
+                tst.l   d0
+                bmi.w   loc_1B1B8 			; show comm error if test result was negative
+                moveq   #1,d4
+                lea     (testTitleTable).l,a4 	; a4 points to the table of test titles
+                lea     ($FF311A).l,a2 		    ; a2 points to FF311A (current test index)
+                lea     (off_1B3D6).l,a6 		; don't know if this is used at all
+				
+				; This next area seens mainly concerned about writing the test titles into screen
+loc_1B2AC:
+                moveq   #1,d0
+                move.l  d4,d1
+                bsr.w   sub_1BC32 		; write d0/d1 into FF3108 and FF310A
+                tst.b   (a4)
+                beq.w   loc_1B2DE 		; keep writing title until we've found a string separator, the following code is related to that
+                exg     a1,a4
+                bsr.w   sub_1BABA  	 	; subroutine to write text in screen
+                exg     a1,a4
+                move.l  d4,d1
+                moveq   #$19,d0
+                bsr.w   sub_1BC32 		; write d0/d1 into FF3108 and FF310A, not sure what's this about
+                move.w  (a2)+,d0
+                andi.w  #7,d0
+                lsl.w   #2,d0
+                movea.l (a6,d0.w),a1
+                bsr.w   sub_1BABA 		; subroutine to write text in screen
+                addq.l  #1,d4 			
+                bra.s   loc_1B2AC 		; keep writing stuff
+; ---------------------------------------------------------------------------
+loc_1B2DE:
+                bra.w   loc_1B256 		; go back to next test
+```
 
-c23e -- 0830 474F                   ld    a, 0x474f 			
-c240 -- E001                        eor   a, x
-c241 -- 4D50 C26E                   bra   z, 0xc26e				# if A = "GO", jump to 0xC26E
+## Tests
 
-c243 -- 0830 5356                   ld    a, 0x5356 			
-c245 -- E001                        eor   a, x
-c246 -- 4D50 C251                   bra   z, 0xc251				# if A = "SV", jump to 0xC251
+### 0 - ROM Checksum
 
-c248 -- 0031                        ld    a, x
-c249 -- A800 FF00                   and   a, 0xff00
-c24b -- E800 5400                   eor   a, 0x5400				
-c24d -- 4D50 C255                   bra   z, 0xc255			    # if A = "T" jump to 0xC255
-c24f -- 0860 C233                   bra   0xc233				# otherwise jump to 0xC233
-c251 -- 0830 4F4B                   ld    a, 0x4f4b
-c253 -- 0860 C267                   bra   0xc267				# jump to C267 with A = "OK"
+It's just a calculation of the ROM checksum made by the MD side. I won't bother with this one.
 
-c255 -- 0031                        ld    a, x
-c256 -- A800 00FF                   and   a, 0x00ff
-c258 -- 8003                        add   a, a
-c259 -- 8800 C27D                   add   a, 0xc27d 			
-c25b -- 030A                        ld    -, (r6--)
-c25c -- 0D02 C25F                   ld    (r6), 0xc25f
-c25e -- 0063                        bra   a 					# base jump site C27D, with an offset in last byte of A (copied from X), return to C25F
+### 1 - DRAM R/W
 
-c25f -- A800 00FF                   and   a, 0x00ff
-c261 -- C800 5300                   or    a, 0x5300 			
-c263 -- 0860 C267                   bra   0xc267				# jump to C267, write "T" in high byte of A
+#### Mega Drive side
 
-c265 -- 0830 0000                   ld    a, 0x0000				# if coming through here, A is cleaned up
-c267 -- 030A                        ld    -, (r6--)
-c268 -- 0D02 C26C                   ld    (r6), 0xc26c
-c26a -- 0860 C299                   bra   0xc299				# jump to C299, A="OK" if coming from C253, return point C26C
-c26c -- 0860 C233                   bra   0xc233 				# then jump to C233
+This test is composed of multiple sub-tests:
 
-c26e -- 0830 4F4B                   ld    a, 0x4f4b 			# "OK"
-c270 -- 030A                        ld    -, (r6--)
-c271 -- 0D02 C275                   ld    (r6), 0xc275
-c273 -- 0860 C299                   bra   0xc299				# jump to C299, return address C275
-c275 -- 0860 C275                   bra   0xc275				# infinite loop!
+- Copying data from ROM to DRAM.
+- Testing Cell Arrange #2 (from 0x3A0000 onwards).
+- Testing Cell Arrange #1 (from 0x390000 onwards).
+- Testing writing data from VRAM to DRAM.
 
-c277 -- 0830 0000                   ld    a, 0x0000
-c279 -- 036E                        bra   (r6++) 				# jump back to offset with A = 0
+The main code that distinguishes each case is as follows:
 
-c27a -- 0830 FFFF                   ld    a, 0xffff
-c27c -- 036E                        bra   (r6++)				# jump back to offset with A = FFFF
+```
+loc_1BC9A:
+                move.w  #0,($FF3116).l 		    ; Set whatever is in FF3116 to 0
+                bsr.w   sub_1BCCC 				; TEST 1a: copy data from ROM to DRAM
+                cmpi.w  #1,d0 					; test success marker should be 1 (success)
+                bne.w   locret_1BCCA 			; returns if it's not the case
+                bsr.w   sub_1BD70 				; TEST 1b: cell arrange #2 (3A0000)
+                cmpi.w  #1,d0
+                bne.w   locret_1BCCA 			; same thing, if it fails go back
+                bsr.w   sub_1BDC6 			    ; TEST 1c: cell arrange #1 (3A0000)
+                cmpi.w  #1,d0
+                bne.w   locret_1BCCA 			; returns if it failed
+                bsr.w   sub_1BE1C 				; TEST 1d: cell arrange effect on VDP (and VDP clear - my guess)
+                rts
+```
 
-																# The following routines are set to copy stuff from ROM to IRAM
-c27d -- 0860 C5A3                   bra   0xc5a3				
-c27f -- 0860 C5F2                   bra   0xc5f2 				# ROM check routine
-c281 -- 0860 C739                   bra   0xc739
-c283 -- 0860 C2A3                   bra   0xc2a3 				# MD-SVP sync routine
-c285 -- 0860 C7BF                   bra   0xc7bf
-c287 -- 0860 C277                   bra   0xc277 				# call back from this set of routines
+##### ROM - DRAM data fill
 
-c289 -- 030A                        ld    -, (r6--)				# turn back to avoid writing over return address
-c28a -- 0542                        ld    (r6), st 				# store state
-c28b -- 030A                        ld    -, (r6--)
-c28c -- 0512                        ld    (r6), x 				# so now r6 -> X, then ST and then return address
-c28d -- 0840 0000                   ld    st, 0x0000
-c28f -- 0038                        ld    a, ext0
-c290 -- A800 0002                   and   a, 0x0002
-c292 -- 4D50 C28F                   bra   z, 0xc28f				# wait until MD side has written something
-c294 -- 001B                        ld    x, ext3 				# get value written by MD in X 
-c295 -- 0031                        ld    a, x
-c296 -- 031E                        ld    x, (r6++) 			# get back X, ST, and jump back to address 0xC238
-c297 -- 034E                        ld    st, (r6++)
-c298 -- 036E                        bra   (r6++)
+This test is pretty straight-forward, it copies the first 0x8000 words of ROM code into DRAM, and later checks that reading from it we get the same values. As you'll see in the following tests, usually the result is stored in d0 as a numeric value (1 = success, 2 = failure).
 
-c299 -- 030A                        ld    -, (r6--) 			
-c29a -- 0532                        ld    (r6), a 				# r6 points to previous A value and then return address
-c29b -- 0840 0000                   ld    st, 0x0000
-c29d -- 0038                        ld    a, ext0
-c29e -- E800 0000                   eor   a, 0x0000 			# I think this is intending to erase MD access flag from XST State register
-c2a0 -- 033E                        ld    a, (r6++)
-c2a1 -- 00B3                        ld    ext3, a 				# restore A and send it to MD side
-c2a2 -- 036E                        bra   (r6++)				# jump back to C26C
+```
+sub_1BCCC:
+                lea     ($320000).l,a6
+                move.w  #$3FF,d0
+                moveq   #0,d1
+                move.l  d1,d2
+                move.l  d1,d3
+                move.l  d1,d4
+                move.l  d1,d5
+                move.l  d1,d6
+                move.l  d1,d7
+                movea.l d1,a0
+loc_1BCE6:
+                movem.l d1-a0,-(a6)
+                movem.l d1-a0,-(a6)
+                movem.l d1-a0,-(a6)
+                movem.l d1-a0,-(a6)
+                dbf     d0,loc_1BCE6 		; clearing DRAM from 0x320000
+                lea     ($300000).l,a0 	    ; pointing now to DRAM start
+                move.l  #$8000,d0 			; loop counter
+                moveq   #0,d1
+loc_1BD08:
+                cmp.w   (a0)+,d1 		 ; comparing with value #0
+                bne.w   loc_1BD6C 		 ; we expect every value to be 0
+                subq.l  #1,d0
+                bne.s   loc_1BD08 		 ; otherwise we return with (possibly) an error
+                lea     ($300000).l,a6   ; another pointer to DRAM beginning
+                lea     (0).w,a5 		 ; pointer to ROM header
+                move.w  #$3FF,d0 		 ; loop counter
+                moveq   #$20,d1 		 ; offset for future copies
+loc_1BD22:
+                movem.l (a5)+,d2-a1 	 
+                movem.l d2-a1,(a6) 	     ; copying from a a5 to a6 (9 long words?)
+                adda.l  d1,a6 			 ; jump a6 ahead 20 positions
+                movem.l (a5)+,d2-a1
+                movem.l d2-a1,(a6)
+                adda.l  d1,a6 			 ; same copy and jump for 20 positions
+                movem.l (a5)+,d2-a1
+                movem.l d2-a1,(a6)
+                adda.l  d1,a6  		     ; and again
+                movem.l (a5)+,d2-a1
+                movem.l d2-a1,(a6)
+                adda.l  d1,a6  		     ; and again
+                dbf     d0,loc_1BD22 	 ; and repeat for 3FF times, supposedly copying 8000 positions of ROM header to DRAM
+                lea     ($300000).l,a0
+                lea     (0).w,a1
+                move.l  #$8000,d0
+loc_1BD5E:
+                cmpm.w  (a0)+,(a1)+ 	 ; so we're expecting to find the same data in ROM header as in DRAM
+                bne.w   loc_1BD6C 		 ; at the very first error, mark the test as such (d0 = 2) and go home
+                subq.l  #1,d0
+                bne.s   loc_1BD5E 		 ; otherwise keep comparing
+                moveq   #1,d0 			 ; and mark this sub-test as a success (1)
+                rts
+```
 
-c2a3 -- 030A                        ld    -, (r6--)				# This whole area seems a sync routine between MD side and SVP
-c2a4 -- 0512                        ld    (r6), x
-c2a5 -- 030A                        ld    -, (r6--)
-c2a6 -- 0522                        ld    (r6), y
-c2a7 -- 030A                        ld    -, (r6--)
-c2a8 -- 0542                        ld    (r6), st 				# r6 points to ST, Y, X and return address
-c2a9 -- 0840 0060                   ld    st, 0x0060
-c2ab -- 0830 0000                   ld    a, 0x0000
-c2ad -- 0810 0000                   ld    x, 0x0000
-c2af -- 0820 0000                   ld    y, 0x0000
-c2b1 -- 08F0 0000                   ld    ext7, 0x0000
-c2b3 -- 08E0 8000                   ld    ext6, 0x8000
-c2b5 -- 08E0 0018                   ld    ext6, 0x0018			# Reads from DRAM, no auto-increment for EXT0
-c2b7 -- 0008                        ld    -, ext0
-c2b8 -- 08E0 0000                   ld    ext6, 0x0000
-c2ba -- 08E0 0418                   ld    ext6, 0x0418
-c2bc -- 0080                        ld    ext0, - 				# Writes to EXT0 in DRAM, overwrite
-c2bd -- 08E0 FFFF                   ld    ext6, 0xffff
-c2bf -- 08E0 0418                   ld    ext6, 0x0418
-c2c1 -- 0090                        ld    ext1, -				# Writes to EXT1 to DRAM in bottom, overwrite
-c2c2 -- 08E0 0000                   ld    ext6, 0x0000
-c2c4 -- 08E0 0418                   ld    ext6, 0x0418
-c2c6 -- 00A0                        ld    ext2, -				# Writes to EXT2 to DRAM start, overwrite
-c2c7 -- 08E0 FFFF                   ld    ext6, 0xffff
-c2c9 -- 08E0 0418                   ld    ext6, 0x0418
-c2cb -- 00B0                        ld    ext3, - 				# EXT3 writes to DRAM bottom with overwrite
-c2cc -- 0880 ABCD                   ld    ext0, 0xabcd 			# Writes to EXT0 abcd
-c2ce -- 0840 0000                   ld    st, 0x0000			
-c2d0 -- 0880 0000                   ld    ext0, 0x0000 			# Writing to XST State register - what does this do?
-c2d2 -- 0880 0000                   ld    ext0, 0x0000 			# twice, for good measure
-c2d4 -- 0840 0060                   ld    st, 0x0060
-c2d6 -- 0082                        ld    ext0, y 				# Writes to ext0-ext3, y seems to have a value gotten from MD side (EXT3), introducing NOPs for waits
-c2d7 -- 0092                        ld    ext1, y
-c2d8 -- 00A2                        ld    ext2, y
-c2d9 -- 00B2                        ld    ext3, y
-c2da -- 0082                        ld    ext0, y
-c2db -- 0092                        ld    ext1, y
-c2dc -- 00A2                        ld    ext2, y
-c2dd -- 00B2                        ld    ext3, y
-c2de -- 0082                        ld    ext0, y
-c2df -- 0092                        ld    ext1, y
-c2e0 -- 00A2                        ld    ext2, y
-c2e1 -- 00B2                        ld    ext3, y
-c2e2 -- 0082                        ld    ext0, y
-c2e3 -- 0092                        ld    ext1, y
-c2e4 -- 00A2                        ld    ext2, y
-c2e5 -- 00B2                        ld    ext3, y
-c2e6 -- 0082                        ld    ext0, y
-c2e7 -- 0092                        ld    ext1, y
-c2e8 -- 00A2                        ld    ext2, y
-c2e9 -- 00B2                        ld    ext3, y
-c2ea -- 0082                        ld    ext0, y
-c2eb -- 0092                        ld    ext1, y
-c2ec -- 00A2                        ld    ext2, y
-c2ed -- 00B2                        ld    ext3, y
-c2ee -- 0082                        ld    ext0, y
-c2ef -- 0092                        ld    ext1, y
-c2f0 -- 00A2                        ld    ext2, y
-c2f1 -- 00B2                        ld    ext3, y
-c2f2 -- 0082                        ld    ext0, y
-c2f3 -- 0092                        ld    ext1, y
-c2f4 -- 00A2                        ld    ext2, y
-c2f5 -- 00B2                        ld    ext3, y
-c2f6 -- 0000                        nop
-c2f7 -- 0000                        nop
-c2f8 -- 0082                        ld    ext0, y
-c2f9 -- 0000                        nop
-c2fa -- 0000                        nop
-c2fb -- 0092                        ld    ext1, y
-c2fc -- 0000                        nop
-c2fd -- 0000                        nop
-c2fe -- 00A2                        ld    ext2, y
-c2ff -- 0000                        nop
-c300 -- 0000                        nop
-c301 -- 00B2                        ld    ext3, y
-c302 -- 0000                        nop
-c303 -- 0000                        nop
-c304 -- 0082                        ld    ext0, y
-c305 -- 0000                        nop
-c306 -- 0000                        nop
-c307 -- 0092                        ld    ext1, y
-c308 -- 0000                        nop
-c309 -- 0000                        nop
-c30a -- 00A2                        ld    ext2, y
-c30b -- 0000                        nop
-c30c -- 0000                        nop
-c30d -- 00B2                        ld    ext3, y
-c30e -- 0000                        nop
-c30f -- 0000                        nop
-c310 -- 0082                        ld    ext0, y
-c311 -- 0000                        nop
-c312 -- 0000                        nop
-c313 -- 0092                        ld    ext1, y
-c314 -- 0000                        nop
-c315 -- 0000                        nop
-c316 -- 00A2                        ld    ext2, y
-c317 -- 0000                        nop
-c318 -- 0000                        nop
-c319 -- 00B2                        ld    ext3, y
-c31a -- 0000                        nop
-c31b -- 0000                        nop
-c31c -- 0082                        ld    ext0, y
-c31d -- 0000                        nop
-c31e -- 0000                        nop
-c31f -- 0092                        ld    ext1, y
-c320 -- 0000                        nop
-c321 -- 0000                        nop
-c322 -- 00A2                        ld    ext2, y
-c323 -- 0000                        nop
-c324 -- 0000                        nop
-c325 -- 00B2                        ld    ext3, y
-c326 -- 0000                        nop
-c327 -- 0000                        nop
-c328 -- 0000                        nop
-c329 -- 0082                        ld    ext0, y
-c32a -- 0000                        nop
-c32b -- 0000                        nop
-c32c -- 0000                        nop
-c32d -- 0092                        ld    ext1, y
-c32e -- 0000                        nop
-c32f -- 0000                        nop
-c330 -- 0000                        nop
-c331 -- 00A2                        ld    ext2, y
-c332 -- 0000                        nop
-c333 -- 0000                        nop
-c334 -- 0000                        nop
-c335 -- 00B2                        ld    ext3, y
-c336 -- 0000                        nop
-c337 -- 0000                        nop
-c338 -- 0000                        nop
-c339 -- 0082                        ld    ext0, y
-c33a -- 0000                        nop
-c33b -- 0000                        nop
-c33c -- 0000                        nop
-c33d -- 0092                        ld    ext1, y
-c33e -- 0000                        nop
-c33f -- 0000                        nop
-c340 -- 0000                        nop
-c341 -- 00A2                        ld    ext2, y
-c342 -- 0000                        nop
-c343 -- 0000                        nop
-c344 -- 0000                        nop
-c345 -- 00B2                        ld    ext3, y
-c346 -- 0000                        nop
-c347 -- 0000                        nop
-c348 -- 0000                        nop
-c349 -- 0082                        ld    ext0, y
-c34a -- 0000                        nop
-c34b -- 0000                        nop
-c34c -- 0000                        nop
-c34d -- 0092                        ld    ext1, y
-c34e -- 0000                        nop
-c34f -- 0000                        nop
-c350 -- 0000                        nop
-c351 -- 00A2                        ld    ext2, y
-c352 -- 0000                        nop
-c353 -- 0000                        nop
-c354 -- 0000                        nop
-c355 -- 00B2                        ld    ext3, y
-c356 -- 0000                        nop
-c357 -- 0000                        nop
-c358 -- 0000                        nop
-c359 -- 0082                        ld    ext0, y
-c35a -- 0000                        nop
-c35b -- 0000                        nop
-c35c -- 0000                        nop
-c35d -- 0092                        ld    ext1, y
-c35e -- 0000                        nop
-c35f -- 0000                        nop
-c360 -- 0000                        nop
-c361 -- 00A2                        ld    ext2, y
-c362 -- 0000                        nop
-c363 -- 0000                        nop
-c364 -- 0000                        nop
-c365 -- 00B2                        ld    ext3, y
-c366 -- 0000                        nop
-c367 -- 0000                        nop
-c368 -- 0000                        nop
-c369 -- 0000                        nop
-c36a -- 0082                        ld    ext0, y
-c36b -- 0000                        nop
-c36c -- 0000                        nop
-c36d -- 0000                        nop
-c36e -- 0000                        nop
-c36f -- 0092                        ld    ext1, y
-c370 -- 0000                        nop
-c371 -- 0000                        nop
-c372 -- 0000                        nop
-c373 -- 0000                        nop
-c374 -- 00A2                        ld    ext2, y
-c375 -- 0000                        nop
-c376 -- 0000                        nop
-c377 -- 0000                        nop
-c378 -- 0000                        nop
-c379 -- 00B2                        ld    ext3, y
-c37a -- 0000                        nop
-c37b -- 0000                        nop
-c37c -- 0000                        nop
-c37d -- 0000                        nop
-c37e -- 0082                        ld    ext0, y
-c37f -- 0000                        nop
-c380 -- 0000                        nop
-c381 -- 0000                        nop
-c382 -- 0000                        nop
-c383 -- 0092                        ld    ext1, y
-c384 -- 0000                        nop
-c385 -- 0000                        nop
-c386 -- 0000                        nop
-c387 -- 0000                        nop
-c388 -- 00A2                        ld    ext2, y
-c389 -- 0000                        nop
-c38a -- 0000                        nop
-c38b -- 0000                        nop
-c38c -- 0000                        nop
-c38d -- 00B2                        ld    ext3, y
-c38e -- 0000                        nop
-c38f -- 0000                        nop
-c390 -- 0000                        nop
-c391 -- 0000                        nop
-c392 -- 0082                        ld    ext0, y
-c393 -- 0000                        nop
-c394 -- 0000                        nop
-c395 -- 0000                        nop
-c396 -- 0000                        nop
-c397 -- 0092                        ld    ext1, y
-c398 -- 0000                        nop
-c399 -- 0000                        nop
-c39a -- 0000                        nop
-c39b -- 0000                        nop
-c39c -- 00A2                        ld    ext2, y
-c39d -- 0000                        nop
-c39e -- 0000                        nop
-c39f -- 0000                        nop
-c3a0 -- 0000                        nop
-c3a1 -- 00B2                        ld    ext3, y
-c3a2 -- 0000                        nop
-c3a3 -- 0000                        nop
-c3a4 -- 0000                        nop
-c3a5 -- 0000                        nop
-c3a6 -- 0082                        ld    ext0, y
-c3a7 -- 0000                        nop
-c3a8 -- 0000                        nop
-c3a9 -- 0000                        nop
-c3aa -- 0000                        nop
-c3ab -- 0092                        ld    ext1, y
-c3ac -- 0000                        nop
-c3ad -- 0000                        nop
-c3ae -- 0000                        nop
-c3af -- 0000                        nop
-c3b0 -- 00A2                        ld    ext2, y
-c3b1 -- 0000                        nop
-c3b2 -- 0000                        nop
-c3b3 -- 0000                        nop
-c3b4 -- 0000                        nop
-c3b5 -- 00B2                        ld    ext3, y
-c3b6 -- 0000                        nop
-c3b7 -- 0000                        nop
-c3b8 -- 0000                        nop
-c3b9 -- 0000                        nop
-c3ba -- 0000                        nop
-c3bb -- 0082                        ld    ext0, y
-c3bc -- 0000                        nop
-c3bd -- 0000                        nop
-c3be -- 0000                        nop
-c3bf -- 0000                        nop
-c3c0 -- 0000                        nop
-c3c1 -- 0092                        ld    ext1, y
-c3c2 -- 0000                        nop
-c3c3 -- 0000                        nop
-c3c4 -- 0000                        nop
-c3c5 -- 0000                        nop
-c3c6 -- 0000                        nop
-c3c7 -- 00A2                        ld    ext2, y
-c3c8 -- 0000                        nop
-c3c9 -- 0000                        nop
-c3ca -- 0000                        nop
-c3cb -- 0000                        nop
-c3cc -- 0000                        nop
-c3cd -- 00B2                        ld    ext3, y
-c3ce -- 0000                        nop
-c3cf -- 0000                        nop
-c3d0 -- 0000                        nop
-c3d1 -- 0000                        nop
-c3d2 -- 0000                        nop
-c3d3 -- 0082                        ld    ext0, y
-c3d4 -- 0000                        nop
-c3d5 -- 0000                        nop
-c3d6 -- 0000                        nop
-c3d7 -- 0000                        nop
-c3d8 -- 0000                        nop
-c3d9 -- 0092                        ld    ext1, y
-c3da -- 0000                        nop
-c3db -- 0000                        nop
-c3dc -- 0000                        nop
-c3dd -- 0000                        nop
-c3de -- 0000                        nop
-c3df -- 00A2                        ld    ext2, y
-c3e0 -- 0000                        nop
-c3e1 -- 0000                        nop
-c3e2 -- 0000                        nop
-c3e3 -- 0000                        nop
-c3e4 -- 0000                        nop
-c3e5 -- 00B2                        ld    ext3, y
-c3e6 -- 0000                        nop
-c3e7 -- 0000                        nop
-c3e8 -- 0000                        nop
-c3e9 -- 0000                        nop
-c3ea -- 0000                        nop
-c3eb -- 0082                        ld    ext0, y
-c3ec -- 0000                        nop
-c3ed -- 0000                        nop
-c3ee -- 0000                        nop
-c3ef -- 0000                        nop
-c3f0 -- 0000                        nop
-c3f1 -- 0092                        ld    ext1, y
-c3f2 -- 0000                        nop
-c3f3 -- 0000                        nop
-c3f4 -- 0000                        nop
-c3f5 -- 0000                        nop
-c3f6 -- 0000                        nop
-c3f7 -- 00A2                        ld    ext2, y
-c3f8 -- 0000                        nop
-c3f9 -- 0000                        nop
-c3fa -- 0000                        nop
-c3fb -- 0000                        nop
-c3fc -- 0000                        nop
-c3fd -- 00B2                        ld    ext3, y
-c3fe -- 0000                        nop
-c3ff -- 0000                        nop
-c400 -- 0000                        nop
-c401 -- 0000                        nop
-c402 -- 0000                        nop
-c403 -- 0082                        ld    ext0, y
-c404 -- 0000                        nop
-c405 -- 0000                        nop
-c406 -- 0000                        nop
-c407 -- 0000                        nop
-c408 -- 0000                        nop
-c409 -- 0092                        ld    ext1, y
-c40a -- 0000                        nop
-c40b -- 0000                        nop
-c40c -- 0000                        nop
-c40d -- 0000                        nop
-c40e -- 0000                        nop
-c40f -- 00A2                        ld    ext2, y
-c410 -- 0000                        nop
-c411 -- 0000                        nop
-c412 -- 0000                        nop
-c413 -- 0000                        nop
-c414 -- 0000                        nop
-c415 -- 00B2                        ld    ext3, y
-c416 -- 0000                        nop
-c417 -- 0000                        nop
-c418 -- 0000                        nop
-c419 -- 0000                        nop
-c41a -- 0000                        nop
-c41b -- 0000                        nop
-c41c -- 0082                        ld    ext0, y
-c41d -- 0000                        nop
-c41e -- 0000                        nop
-c41f -- 0000                        nop
-c420 -- 0000                        nop
-c421 -- 0000                        nop
-c422 -- 0000                        nop
-c423 -- 0092                        ld    ext1, y
-c424 -- 0000                        nop
-c425 -- 0000                        nop
-c426 -- 0000                        nop
-c427 -- 0000                        nop
-c428 -- 0000                        nop
-c429 -- 0000                        nop
-c42a -- 00A2                        ld    ext2, y
-c42b -- 0000                        nop
-c42c -- 0000                        nop
-c42d -- 0000                        nop
-c42e -- 0000                        nop
-c42f -- 0000                        nop
-c430 -- 0000                        nop
-c431 -- 00B2                        ld    ext3, y
-c432 -- 0000                        nop
-c433 -- 0000                        nop
-c434 -- 0000                        nop
-c435 -- 0000                        nop
-c436 -- 0000                        nop
-c437 -- 0000                        nop
-c438 -- 0082                        ld    ext0, y
-c439 -- 0000                        nop
-c43a -- 0000                        nop
-c43b -- 0000                        nop
-c43c -- 0000                        nop
-c43d -- 0000                        nop
-c43e -- 0000                        nop
-c43f -- 0092                        ld    ext1, y
-c440 -- 0000                        nop
-c441 -- 0000                        nop
-c442 -- 0000                        nop
-c443 -- 0000                        nop
-c444 -- 0000                        nop
-c445 -- 0000                        nop
-c446 -- 00A2                        ld    ext2, y
-c447 -- 0000                        nop
-c448 -- 0000                        nop
-c449 -- 0000                        nop
-c44a -- 0000                        nop
-c44b -- 0000                        nop
-c44c -- 0000                        nop
-c44d -- 00B2                        ld    ext3, y
-c44e -- 0000                        nop
-c44f -- 0000                        nop
-c450 -- 0000                        nop
-c451 -- 0000                        nop
-c452 -- 0000                        nop
-c453 -- 0000                        nop
-c454 -- 0082                        ld    ext0, y
-c455 -- 0000                        nop
-c456 -- 0000                        nop
-c457 -- 0000                        nop
-c458 -- 0000                        nop
-c459 -- 0000                        nop
-c45a -- 0000                        nop
-c45b -- 0092                        ld    ext1, y
-c45c -- 0000                        nop
-c45d -- 0000                        nop
-c45e -- 0000                        nop
-c45f -- 0000                        nop
-c460 -- 0000                        nop
-c461 -- 0000                        nop
-c462 -- 00A2                        ld    ext2, y
-c463 -- 0000                        nop
-c464 -- 0000                        nop
-c465 -- 0000                        nop
-c466 -- 0000                        nop
-c467 -- 0000                        nop
-c468 -- 0000                        nop
-c469 -- 00B2                        ld    ext3, y
-c46a -- 0000                        nop
-c46b -- 0000                        nop
-c46c -- 0000                        nop
-c46d -- 0000                        nop
-c46e -- 0000                        nop
-c46f -- 0000                        nop
-c470 -- 0082                        ld    ext0, y
-c471 -- 0000                        nop
-c472 -- 0000                        nop
-c473 -- 0000                        nop
-c474 -- 0000                        nop
-c475 -- 0000                        nop
-c476 -- 0000                        nop
-c477 -- 0092                        ld    ext1, y
-c478 -- 0000                        nop
-c479 -- 0000                        nop
-c47a -- 0000                        nop
-c47b -- 0000                        nop
-c47c -- 0000                        nop
-c47d -- 0000                        nop
-c47e -- 00A2                        ld    ext2, y
-c47f -- 0000                        nop
-c480 -- 0000                        nop
-c481 -- 0000                        nop
-c482 -- 0000                        nop
-c483 -- 0000                        nop
-c484 -- 0000                        nop
-c485 -- 00B2                        ld    ext3, y
-c486 -- 0000                        nop
-c487 -- 0000                        nop
-c488 -- 0000                        nop
-c489 -- 0000                        nop
-c48a -- 0000                        nop
-c48b -- 0000                        nop
-c48c -- 0000                        nop
-c48d -- 0082                        ld    ext0, y
-c48e -- 0000                        nop
-c48f -- 0000                        nop
-c490 -- 0000                        nop
-c491 -- 0000                        nop
-c492 -- 0000                        nop
-c493 -- 0000                        nop
-c494 -- 0000                        nop
-c495 -- 0092                        ld    ext1, y
-c496 -- 0000                        nop
-c497 -- 0000                        nop
-c498 -- 0000                        nop
-c499 -- 0000                        nop
-c49a -- 0000                        nop
-c49b -- 0000                        nop
-c49c -- 0000                        nop
-c49d -- 00A2                        ld    ext2, y
-c49e -- 0000                        nop
-c49f -- 0000                        nop
-c4a0 -- 0000                        nop
-c4a1 -- 0000                        nop
-c4a2 -- 0000                        nop
-c4a3 -- 0000                        nop
-c4a4 -- 0000                        nop
-c4a5 -- 00B2                        ld    ext3, y
-c4a6 -- 0000                        nop
-c4a7 -- 0000                        nop
-c4a8 -- 0000                        nop
-c4a9 -- 0000                        nop
-c4aa -- 0000                        nop
-c4ab -- 0000                        nop
-c4ac -- 0000                        nop
-c4ad -- 0082                        ld    ext0, y
-c4ae -- 0000                        nop
-c4af -- 0000                        nop
-c4b0 -- 0000                        nop
-c4b1 -- 0000                        nop
-c4b2 -- 0000                        nop
-c4b3 -- 0000                        nop
-c4b4 -- 0000                        nop
-c4b5 -- 0092                        ld    ext1, y
-c4b6 -- 0000                        nop
-c4b7 -- 0000                        nop
-c4b8 -- 0000                        nop
-c4b9 -- 0000                        nop
-c4ba -- 0000                        nop
-c4bb -- 0000                        nop
-c4bc -- 0000                        nop
-c4bd -- 00A2                        ld    ext2, y
-c4be -- 0000                        nop
-c4bf -- 0000                        nop
-c4c0 -- 0000                        nop
-c4c1 -- 0000                        nop
-c4c2 -- 0000                        nop
-c4c3 -- 0000                        nop
-c4c4 -- 0000                        nop
-c4c5 -- 00B2                        ld    ext3, y
-c4c6 -- 0000                        nop
-c4c7 -- 0000                        nop
-c4c8 -- 0000                        nop
-c4c9 -- 0000                        nop
-c4ca -- 0000                        nop
-c4cb -- 0000                        nop
-c4cc -- 0000                        nop
-c4cd -- 0082                        ld    ext0, y
-c4ce -- 0000                        nop
-c4cf -- 0000                        nop
-c4d0 -- 0000                        nop
-c4d1 -- 0000                        nop
-c4d2 -- 0000                        nop
-c4d3 -- 0000                        nop
-c4d4 -- 0000                        nop
-c4d5 -- 0092                        ld    ext1, y
-c4d6 -- 0000                        nop
-c4d7 -- 0000                        nop
-c4d8 -- 0000                        nop
-c4d9 -- 0000                        nop
-c4da -- 0000                        nop
-c4db -- 0000                        nop
-c4dc -- 0000                        nop
-c4dd -- 00A2                        ld    ext2, y
-c4de -- 0000                        nop
-c4df -- 0000                        nop
-c4e0 -- 0000                        nop
-c4e1 -- 0000                        nop
-c4e2 -- 0000                        nop
-c4e3 -- 0000                        nop
-c4e4 -- 0000                        nop
-c4e5 -- 00B2                        ld    ext3, y
-c4e6 -- 0000                        nop
-c4e7 -- 0000                        nop
-c4e8 -- 0000                        nop
-c4e9 -- 0000                        nop
-c4ea -- 0000                        nop
-c4eb -- 0000                        nop
-c4ec -- 0000                        nop
-c4ed -- 0082                        ld    ext0, y
-c4ee -- 0000                        nop
-c4ef -- 0000                        nop
-c4f0 -- 0000                        nop
-c4f1 -- 0000                        nop
-c4f2 -- 0000                        nop
-c4f3 -- 0000                        nop
-c4f4 -- 0000                        nop
-c4f5 -- 0092                        ld    ext1, y
-c4f6 -- 0000                        nop
-c4f7 -- 0000                        nop
-c4f8 -- 0000                        nop
-c4f9 -- 0000                        nop
-c4fa -- 0000                        nop
-c4fb -- 0000                        nop
-c4fc -- 0000                        nop
-c4fd -- 00A2                        ld    ext2, y
-c4fe -- 0000                        nop
-c4ff -- 0000                        nop
-c500 -- 0000                        nop
-c501 -- 0000                        nop
-c502 -- 0000                        nop
-c503 -- 0000                        nop
-c504 -- 0000                        nop
-c505 -- 00B2                        ld    ext3, y
-c506 -- 0000                        nop
-c507 -- 0000                        nop
-c508 -- 0000                        nop
-c509 -- 0000                        nop
-c50a -- 0000                        nop
-c50b -- 0000                        nop
-c50c -- 0000                        nop
-c50d -- 0000                        nop
-c50e -- 0082                        ld    ext0, y
-c50f -- 0000                        nop
-c510 -- 0000                        nop
-c511 -- 0000                        nop
-c512 -- 0000                        nop
-c513 -- 0000                        nop
-c514 -- 0000                        nop
-c515 -- 0000                        nop
-c516 -- 0000                        nop
-c517 -- 0092                        ld    ext1, y
-c518 -- 0000                        nop
-c519 -- 0000                        nop
-c51a -- 0000                        nop
-c51b -- 0000                        nop
-c51c -- 0000                        nop
-c51d -- 0000                        nop
-c51e -- 0000                        nop
-c51f -- 0000                        nop
-c520 -- 00A2                        ld    ext2, y
-c521 -- 0000                        nop
-c522 -- 0000                        nop
-c523 -- 0000                        nop
-c524 -- 0000                        nop
-c525 -- 0000                        nop
-c526 -- 0000                        nop
-c527 -- 0000                        nop
-c528 -- 0000                        nop
-c529 -- 00B2                        ld    ext3, y
-c52a -- 0000                        nop
-c52b -- 0000                        nop
-c52c -- 0000                        nop
-c52d -- 0000                        nop
-c52e -- 0000                        nop
-c52f -- 0000                        nop
-c530 -- 0000                        nop
-c531 -- 0000                        nop
-c532 -- 0082                        ld    ext0, y
-c533 -- 0000                        nop
-c534 -- 0000                        nop
-c535 -- 0000                        nop
-c536 -- 0000                        nop
-c537 -- 0000                        nop
-c538 -- 0000                        nop
-c539 -- 0000                        nop
-c53a -- 0000                        nop
-c53b -- 0092                        ld    ext1, y
-c53c -- 0000                        nop
-c53d -- 0000                        nop
-c53e -- 0000                        nop
-c53f -- 0000                        nop
-c540 -- 0000                        nop
-c541 -- 0000                        nop
-c542 -- 0000                        nop
-c543 -- 0000                        nop
-c544 -- 00A2                        ld    ext2, y
-c545 -- 0000                        nop
-c546 -- 0000                        nop
-c547 -- 0000                        nop
-c548 -- 0000                        nop
-c549 -- 0000                        nop
-c54a -- 0000                        nop
-c54b -- 0000                        nop
-c54c -- 0000                        nop
-c54d -- 00B2                        ld    ext3, y
-c54e -- 0000                        nop
-c54f -- 0000                        nop
-c550 -- 0000                        nop
-c551 -- 0000                        nop
-c552 -- 0000                        nop
-c553 -- 0000                        nop
-c554 -- 0000                        nop
-c555 -- 0000                        nop
-c556 -- 0082                        ld    ext0, y
-c557 -- 0000                        nop
-c558 -- 0000                        nop
-c559 -- 0000                        nop
-c55a -- 0000                        nop
-c55b -- 0000                        nop
-c55c -- 0000                        nop
-c55d -- 0000                        nop
-c55e -- 0000                        nop
-c55f -- 0092                        ld    ext1, y
-c560 -- 0000                        nop
-c561 -- 0000                        nop
-c562 -- 0000                        nop
-c563 -- 0000                        nop
-c564 -- 0000                        nop
-c565 -- 0000                        nop
-c566 -- 0000                        nop
-c567 -- 0000                        nop
-c568 -- 00A2                        ld    ext2, y
-c569 -- 0000                        nop
-c56a -- 0000                        nop
-c56b -- 0000                        nop
-c56c -- 0000                        nop
-c56d -- 0000                        nop
-c56e -- 0000                        nop
-c56f -- 0000                        nop
-c570 -- 0000                        nop
-c571 -- 00B2                        ld    ext3, y
-c572 -- 0000                        nop
-c573 -- 0000                        nop
-c574 -- 0000                        nop
-c575 -- 0000                        nop
-c576 -- 0000                        nop
-c577 -- 0000                        nop
-c578 -- 0000                        nop
-c579 -- 0000                        nop
+##### Cell Arrange tests
+
+These tests fill the DRAM with consecutive values starting with 0, and then read data from the Cell Arrange locations checking that the data is converted as expected. 
+
+```
+; Cell Arrange 2 test routine
+
+sub_1BD70:
+                lea     ($300000).l,a1 	    ; a1 points to DRAM start
+                move.w  #$7FFF,d0 			; loop counter
+                moveq   #0,d1 				; first value is going to be 0
+loc_1BD7C:
+                move.w  d1,(a1)+
+                addq.w  #1,d1 			 
+                dbf     d0,loc_1BD7C 		; so we write consecutive values into DRAM for 8000 words
+                lea     ($3A0000).l,a0 		; pointer to cell arrange #2
+                moveq   #0,d0
+                move.w  #$7FFF,d0 			; loop counter
+loc_1BD90:
+                move.w  d0,d1
+                move.w  d1,d2 			 ; d1 and d2 also are 7FFF
+                andi.w  #$1E,d2
+                lsl.w   #6,d2
+                move.w  d1,d3
+                andi.w  #$7E0,d3
+                lsr.w   #4,d3
+                andi.w  #$F801,d1
+                or.w    d2,d1
+                or.w    d3,d1
+                move.l  d0,d2
+                lsl.w   #1,d2
+                add.l   a0,d2
+                movea.l d2,a1
+                move.w  (a1),d2
+                cmp.w   d2,d1 			; I'm not trying to understand the conversion right now but this is testing data generated by cell arrange circuit
+                bne.w   loc_1BDC2 		; if it fails, mark it as an error and go home
+                dbf     d0,loc_1BD90 	; otherwise keep trying
+                moveq   #1,d0 			; and return a success code (1)
+                rts
+```
+
+```
+; Cell Arrange 1 test routine
+
+sub_1BDC6: 
+                lea     ($300000).l,a1 	; pointing to DRAM start
+                move.w  #$7FFF,d0
+                moveq   #0,d1
+loc_1BDD2:
+                move.w  d1,(a1)+
+                addq.w  #1,d1
+                dbf     d0,loc_1BDD2 	; writing 8000 consecutive values to DRAM
+                lea     ($390000).l,a0 	; testing Cell Arrange #1.
+                moveq   #0,d0
+                move.w  #$7FFF,d0
+loc_1BDE6: 
+                move.w  d0,d1
+                move.w  d1,d2
+                andi.w  #$3E,d2
+                lsl.w   #6,d2
+                move.w  d1,d3
+                andi.w  #$FC0,d3
+                lsr.w   #5,d3
+                andi.w  #$F001,d1
+                or.w    d2,d1
+                or.w    d3,d1
+                move.l  d0,d2
+                lsl.w   #1,d2
+                add.l   a0,d2
+                movea.l d2,a1
+                move.w  (a1),d2
+                cmp.w   d2,d1
+                bne.w   loc_1BE18
+                dbf     d0,loc_1BDE6  	; See above routine, it's doing the same thing with different conversion values.
+                moveq   #1,d0
+                rts
+```
+
+##### VRAM - DRAM fill
+
+If I'm not mistaken, this test checks that the data in DRAM can be copied correctly to VRAM (at first I thought it was related to Cell Arrange but it doesn't make any reference to those). For some reason it executes a VDP initialization routine from RAM (FF1000), which refers to DRAM start and seems to adapt the format to something the VDP can take (seriously, can't understand VDP stuff). If you have more clues on what this is exactly doing, please let me know.
+
+```
+sub_1BE1C:
+                lea     (sub_1BEA8).l,a0
+                lea     ($FF1000).l,a1
+                moveq   #$3F,d0
+loc_1BE2A:
+                move.l  (a0)+,(a1)+ 		; copy first 80 words of routine 1BEA8 to RAM[FF1000]
+                dbf     d0,loc_1BE2A 	 	; which seems intended to load stuff into the VDP
+                jsr     $FF1000 			; jump to it
+                lea     ($300000).l,a0 		; a0 points to DRAM
+                lea     ($C00000).l,a1 		; a1 points to VDP data port
+                move.w  #$3FFF,d0 			; loop counter?
+                move.l  #0,($C00004).l 		; write 0 to VDP control port
+loc_1BE50:  
+                cmpm.w  (a0)+,(a1)+ 		; it's comparing the data found in VDP data port with what's in all values in DRAM
+                bne.w   loc_1BE82 			; fail and return if they don't match
+                subq.l  #2,a1 				; decrement the pointer so it's always addressing VDP data port
+                dbf     d0,loc_1BE50 		; do whatever this is checking again
+                move.w  #$1FFF,d0 			; loop counter
+                move.w  ($C00004).l,d1 		; read from VDP control port
+                moveq   #0,d1
+                move.l  #$40000000,($C00004).l 	; moving data from VRAM to control port
+                lea     ($C00000).l,a1 			; pointer to VDP data port 
+loc_1BE78: 
+                move.l  d1,(a1) 					
+                dbf     d0,loc_1BE78 		; writing all zeros there for VDP data port (cleaning gfx junk from C.A.?)
+                moveq   #1,d0 				; success
+                rts
+
+
+; VDP routine being copied to FF1000:
+
+sub_1BEA8:
+                moveq   #0,d0
+                move.w  ($C00004).l,d2
+                move.w  #$8114,($C00004).l
+                move.w  #$9300,($C00004).l
+                move.w  #$9440,($C00004).l
+                move.l  #$300000,d1
+                movea.l d1,a0
+                addq.w  #2,d1
+                move.w  #$9500,d2
+                lsr.l   #1,d1
+                move.b  d1,d2
+                move.w  d2,($C00004).l
+                lsr.l   #8,d1
+                move.b  d1,d2
+                addi.w  #$100,d2
+                move.w  d2,($C00004).l
+                lsr.l   #8,d1
+                move.b  d1,d2
+                addi.w  #$100,d2
+                move.w  d2,($C00004).l
+                move.w  d0,d3
+                lsl.l   #2,d3
+                lsr.w   #2,d3
+                andi.l  #$73FFF,d3
+                ori.l   #$804000,d3
+                swap    d3
+                move.l  d3,($C00004).l
+                andi.l  #$FFFF0007,d3
+                move.l  d3,($C00004).l
+                move.l  (a0),($C00000).l
+                move.w  #$8164,($C00004).l
+                rts
+```
+
+### 2 - Reading ROM from DSP
+
+#### Mega Drive side
+
+This test and most of the following ones share the same code for the Mega Drive side. They're run mostly on the SVP side, so please refer to this section in the later cases. The following communication scheme is observed between MD and SVP:
+
+- MD sends "SV" to the SVP side.
+- SVP should send an "OK" response (handshake complete).
+- MD then sends the letter "T" followed by a number that identifies the test to run (i.e.: in this case "T0"). The number is NOT an ASCII character but the number itself.
+- SVP should send back a "S<test_id>" response.
+- MD sends another "SV" to start the test and waits for a response from SVP.
+- SVP should send "OK" to signal that the test has passed (or anything else if it didn't).
+- The previous response from SVP (i.e.: "S<test_id>") is then returned to the caller.
+
+In all cases the MD limits itself to check whatever the SVP is answering back to consider tests as passed or failed. The whole routine is as follows:
+
+```
+; SVP tests "communication center" for tests run on the DSP side: tests 2, 3, 4, 6
+                 moveq   #0,d1 			 ; test identifier for test 2 (0), others have 1, 2, and 4
+loc_1BF4E:
+                                        
+                 move.w  #$5356,d0
+                 bsr.w   sub_1C068 		 ; send "SV" to SVP side
+                 tst.l   d0
+                 bmi.s   loc_1BF44
+                 bsr.w   sub_1C072 		 ; listen to response from SVP
+                 tst.l   d0
+                 bmi.s   loc_1BF44 		 ; mark test as an error if we got a negative number from SVP
+                 cmpi.w  #$4F4B,d0 		 ; did we get "OK"?
+                 bne.s   loc_1BF44 		 ; nope? go to "TEST FAILED" routine
+                 move.w  #$5400,d0
+                 move.b  d1,d0
+                 bsr.w   sub_1C068 		 ; send 5400 (T<test_id>) to SVP side, the second byte is the test identifier
+                 tst.l   d0
+                 bmi.s   loc_1BF44
+ loc_1BF76:
+                 bsr.w   sub_1C072 		 ; listen to response from SVP
+                 tst.l   d0
+                 bmi.s   loc_1BF76 		 ; keep waiting for a response from SVP side if we get a negative number
+                 move.w  d0,d1
+                 andi.w  #$FF00,d1
+                 cmpi.w  #$5300,d1 		 ; did we get "T<test_id>"?
+                 bne.s   loc_1BF44 		 ; mark test as an error if that's not the case
+                 moveq   #0,d1
+                 move.b  d0,d1 			 ; move SVP's response to d1
+                 move.w  #$5356,d0
+                 bsr.w   sub_1C068 		 ; send "SV" to SVP side
+                 tst.l   d0
+                 bmi.s   loc_1BF44
+                 bsr.w   sub_1C072 		 ; listen to response from SVP
+                 tst.l   d0
+                 bmi.s   loc_1BF44
+                 cmpi.w  #$4F4B,d0 		 ; did we get "OK"?
+                 bne.s   loc_1BF44 		 ; mark test as an error if not
+                 move.l  d1,d0  	     ; remember the original "T<test_id>" we got from SVP? we put it back into d0 (which will be our response of this test)
+                 rts
+```
+
+#### SVP side
+
+What follows is the main test hub for the SVP side. It matches more or less the MD side in the sense that it waits for the Mega Drive to perform a handshake and answers appropiately. It also manages the execution of each of the tests depending on the test identifier sent by the MD side.
+
+```
+c233 -- 030A     		ld    -, (r6--)
+c234 -- 0D02 C238		ld    (r6), 0xc238 			# point of return for next subroutine is 0xC238
+c236 -- 0860 C289		bra   0xc289 				# wait for MD signal, response from MD is stored in A
+
+													# depending on the MD message we go one way or the other:
+c238 -- 0013     		ld    x, a
+c239 -- 0830 FFFF		ld    a, 0xffff 			
+c23b -- E001     		eor   a, x  				# did MD say 0xFFFF?
+c23c -- 4D50 C265		bra   z, 0xc265				# Tests in both sides consider this situation like a comm error.
+ 													# - Returns the same result (to show an error) and go back.
+
+c23e -- 0830 474F		ld    a, 0x474f 			
+c240 -- E001     		eor   a, x 					# did MD say "GO"?
+c241 -- 4D50 C26E		bra   z, 0xc26e				# in that case, we respond "OK" and end in an infinite loop
+ 													# (intended to skipping tests onward - never used by MD side - meant for debug code)
+c243 -- 0830 5356		ld    a, 0x5356 			
+c245 -- E001     		eor   a, x
+c246 -- 4D50 C251		bra   z, 0xc251				# if MD said "SV" this is handshake - respond "OK"
+
+c248 -- 0031     		ld    a, x
+c249 -- A800 FF00		and   a, 0xff00
+c24b -- E800 5400		eor   a, 0x5400		 	    # is this a test identifier?  		
+c24d -- 4D50 C255		bra   z, 0xc255			    # if whatever was in X is a test identifier jump to 0xC255
+
+c24f -- 0860 C233		bra   0xc233				# otherwise jump to 0xC233 - keep waiting for a valid signal
+
+c251 -- 0830 4F4B		ld    a, 0x4f4b 			# MD said "SV" - return "OK" to complete it
+c253 -- 0860 C267		bra   0xc267				# send response to MD side
+
+c255 -- 0031     		ld    a, x  				# We got a test identifier here (i.e.: "T" + 0002)
+c256 -- A800 00FF		and   a, 0x00ff 			# We drop the "T" part
+c258 -- 8003     		add   a, a 					# and duplicate the test identifier to create an offset for the test to be run
+c259 -- 8800 C27D		add   a, 0xc27d 			# to be added to the initial test position
+c25b -- 030A     		ld    -, (r6--)
+c25c -- 0D02 C25F		ld    (r6), 0xc25f 			# return address from this test
+c25e -- 0063     		bra   a 					# !!! execute test !!!
+
+c25f -- A800 00FF		and   a, 0x00ff 			# Creating test response by getting the last byte of the test result
+c261 -- C800 5300		or    a, 0x5300 			# And appending an "S"
+c263 -- 0860 C267		bra   0xc267				# We send this result to the MD side 
+
+c265 -- 0830 0000		ld    a, 0x0000				# if coming through here from a "FFFF" signal by the MD side, we'll send back the same to cause an error
+c267 -- 030A     		ld    -, (r6--)
+c268 -- 0D02 C26C		ld    (r6), 0xc26c
+c26a -- 0860 C299		bra   0xc299				# returns the value we obtained back to the MD side
+c26c -- 0860 C233		bra   0xc233 				# keep executing tests
+
+c26e -- 0830 4F4B		ld    a, 0x4f4b 			# "OK" - default value to return if the MD side said "GO" to skip further tests
+c270 -- 030A     		ld    -, (r6--)
+c271 -- 0D02 C275		ld    (r6), 0xc275
+c273 -- 0860 C299		bra   0xc299				# send result to MD side
+c275 -- 0860 C275		bra   0xc275				# and get into an infinite loop if required (if MD said "GO")!
+
+c277 -- 0830 0000		ld    a, 0x0000
+c279 -- 036E     		bra   (r6++) 	 			# jump back to offset with A = 0000
+
+c27a -- 0830 FFFF		ld    a, 0xffff
+c27c -- 036E     		bra   (r6++)				# jump back to offset with A = FFFF - meant for returning errors, seemingly never executed
+
+													# The following routines are the tests themselves, are usually copied to IRAM and executed from there.
+c27d -- 0860 C5A3		bra   0xc5a3				# Test id 0 
+c27f -- 0860 C5F2		bra   0xc5f2 				# Test id 1
+c281 -- 0860 C739		bra   0xc739  				# Test id 2 
+c283 -- 0860 C2A3		bra   0xc2a3 				# Test id 3
+c285 -- 0860 C7BF		bra   0xc7bf 				# Test id 4
+c287 -- 0860 C277		bra   0xc277 			    # Test id 5 - just jumps to callback in (r6) with a result in A of 0x0000
+```
+
+You'll notice that from 0xC27D there's a bunch of jumps to the different tests. Each of these addresses share more or less the same structure. What follows is the one for test ID 0:
+
+```
+c5a3 -- 0830 C5A7    	ld    a, 0xc5a7
+c5a5 -- 0860 C8DA    	bra   0xc8da			# set parameters for IRAM write:
+c5a7 -- C5AA 									# origin C5AA 
+c5a8 -- 0048 									# size of data to copy
+c5a9 -- 0000 									# entry point
+```
+
+This is really similar on how Virtua Racing loads its routines to IRAM, what follows is the routine in 0xC8DA that loads the data to IRAM. Notice above that each routine to be loaded needs some parameters:
+
+- Address pointing to the origin of the code to copy in A.
+- Address of code to copy.
+- Size of routine to copy.
+- Entry point after copying to IRAM.
+
+```
+c8da -- 1800                        ld    r0, 0x00 			
+c8db -- 0430                        ld    (r0), a 			# caller should place into A the ROM address to read from
+c8dc -- 08E0 8000                   ld    ext6, 0x8000
+c8de -- 08E0 081C                   ld    ext6, 0x081c
+c8e0 -- 00C0                        ld    ext4, - 			# Writing to IRAM with autoincrement
+c8e1 -- 08F0 0000                   ld    ext7, 0x0000
+c8e3 -- 0810 01FF                   ld    x, 0x01ff 		# loop size by default
+c8e5 -- 0A30                        ld    a, ((r0)+!) 		
+c8e6 -- 0023                        ld    y, a 				# read address to copy from ROM into Y
+c8e7 -- 0A30                        ld    a, ((r0)+!)
+c8e8 -- 0013                        ld    x, a 				# read routine size to copy
+c8e9 -- 0A30                        ld    a, ((r0)+!)		# read routine entry point
+c8ea -- 0420                        ld    (r0), y 			# writing ROM address to read from into RAM bank
+c8eb -- 0023                        ld    y, a  			# entry point is stored in y
+c8ec -- 0A30                        ld    a, ((r0)+!) 		# reading from PRAM area
+c8ed -- 00C3                        ld    ext4, a 			# into EXT4
+c8ee -- 0031                        ld    a, x
+c8ef -- 2800 0001                   sub   a, 0x0001
+c8f1 -- 0013                        ld    x, a
+c8f2 -- 4C50 C8EC                   bra   nz, 0xc8ec 		# loop back
+c8f4 -- 1800                        ld    r0, 0x00
+c8f5 -- 0062                        bra   y  				# jump to test entry point!
+```
+
+This scheme of having two parameters to specify the origin of the code and the jump address is shared with the Virtua Racing IRAM copy routine, but funnily it doesn't use theirs.
+
+Finally, the individual test for this section is as follows. Notice that the SVP tests follow similar conventions as the ones run in MD side (i.e.: tests marked as successful with 0001, error with 0002). Notice also that the address in the left contains the ROM address followed by the IRAM address when they're run from there.
+
+```
+c5aa -- 0000 -- 030A      		ld    -, (r6--)
+c5ab -- 0001 -- 0512      		ld    (r6), x
+c5ac -- 0002 -- 030A      		ld    -, (r6--)
+c5ad -- 0003 -- 0522      		ld    (r6), y
+c5ae -- 0004 -- 030A      		ld    -, (r6--)
+c5af -- 0005 -- 0542      		ld    (r6), st 			# Store ST, Y, and X
+c5b0 -- 0006 -- 0840 0060 		ld    st, 0x0060
+c5b2 -- 0008 -- 0810 000A 		ld    x, 0x000a
+	
+c5b4 -- 000A -- 030A      		ld    -, (r6--)
+c5b5 -- 000B -- 0512      		ld    (r6), x 			# Also store X = 000A
+c5b6 -- 000C -- 030A      		ld    -, (r6--)
+c5b7 -- 000D -- 0D02 0011 		ld    (r6), 0x0011 		# return address
+c5b9 -- 000F -- 0860 0028 		bra   0x0028 			# Go to ROM checker routine
+	
+c5bb -- 0011 -- E800 0001 		eor   a, 0x0001
+c5bd -- 0013 -- 4C50 0021 		bra   nz, 0x0021 		# check result, if it wasn't a success (a=1), go to error handling
+	
+c5bf -- 0015 -- 033E      		ld    a, (r6++) 		# A contains a loop counter
+c5c0 -- 0016 -- 2800 0001 		sub   a, 0x0001
+c5c2 -- 0018 -- 0013      		ld    x, a
+c5c3 -- 0019 -- 4C50 000A 		bra   nz, 0x000a 		# We repeat the ROM checker routine until we've executed this 10 times
+c5c5 -- 001B -- 034E      		ld    st, (r6++)
+c5c6 -- 001C -- 032E      		ld    y, (r6++)
+c5c7 -- 001D -- 031E      		ld    x, (r6++)
+c5c8 -- 001E -- 0830 0001 		ld    a, 0x0001
+c5ca -- 0020 -- 036E      		bra   (r6++) 			# If all test runs were successful, restore regs and return with success code (a=1).
+ 	
+c5cb -- 0021 -- 031E      		ld    x, (r6++) 		# Error handling: we restore everything
+c5cc -- 0022 -- 034E      		ld    st, (r6++)
+c5cd -- 0023 -- 032E      		ld    y, (r6++)
+c5ce -- 0024 -- 031E      		ld    x, (r6++)
+c5cf -- 0025 -- 0830 0002 		ld    a, 0x0002 		# set error result = 0002
+c5d1 -- 0027 -- 036E      		bra   (r6++)			# return to test hub
+	
+c5d2 -- 0028 -- 1800      		ld    r0, 0x00 			# ROM checker routine, checking that values read from PMs
+c5d3 -- 0029 -- 0C00 0400 		ld    (r0), 0x0400 		# and the internal DSP mem reader
+c5d5 -- 002B -- 08E0 0400 		ld    ext6, 0x0400
+c5d7 -- 002D -- 08E0 0800 		ld    ext6, 0x0800 		
+c5d9 -- 002F -- 0009      		ld    -, ext1 			# reading from address 0x400 (initial game code) through EXT1
+c5da -- 0030 -- 0810 7C00 		ld    x, 0x7c00 		# number of loops (64Kwords - each loop is two reads from ROM)
+c5dc -- 0032 -- 08F0 0000 		ld    ext7, 0x0000		# I don't know if this is restoring EXT6
+c5de -- 0034 -- 0039      		ld    a, ext1
+c5df -- 0035 -- EA00      		eor   a, ((r0)+!) 		# comparing with internal reads through the DSP mem reader
+c5e0 -- 0036 -- 4C50 0045 		bra   nz, 0x0045 		# if they don't match, jump to 0045
+c5e2 -- 0038 -- 0039      		ld    a, ext1
+c5e3 -- 0039 -- EA00      		eor   a, ((r0)+!)
+c5e4 -- 003A -- 4C50 0045 		bra   nz, 0x0045 		# same thing
+c5e6 -- 003C -- 0031      		ld    a, x
+c5e7 -- 003D -- 2800 0001 		sub   a, 0x0001 		# loop dec
+c5e9 -- 003F -- 0013      		ld    x, a
+c5ea -- 0040 -- 4C50 0034 		bra   nz, 0x0034		# loop back
+c5ec -- 0042 -- 0830 0001 		ld    a, 0x0001
+c5ee -- 0044 -- 036E      		bra   (r6++)			# return with success code (a = 1)
+```
+
+### 3 - DSP DRAM R/W
+
+#### Mega Drive side
+
+Refer to test 2 for information on the communication between the SVP side and MD side for these tests.
+
+#### SVP side
+
+This test follows the same communication scheme between SVP and MD sides, please refer to the section for test 2 for more details on it. What follows are details on the actual test being run at this point.
+
+The IRAM routine is used for this test also, here are the parameters:
+
+```
+c5f2 -- 0830 C5F6              ld    a, 0xc5f6
+c5f4 -- 0860 C8DA              bra   0xc8da 		# jump to IRAM write routine, with params:
+c5f6 -- C5F9 										# routine to write in C5F9
+c5f7 -- 0140 										# routine size: 0x140
+c5f8 -- 0000 										# entry point
+```
+
+This test routine is a bit long and sometimes convoluted. The basic flow goes as follows:
+
+- Registers are backed up and DRAM is cleaned up.
+- First test involves copying 3FFF words from ROM address 0x0002 to DRAM address 0x0002.
+- This copy is checked. Any mistake results in test finishing with an error result (a = 0002).
+- The next test involves copying actual data from the DSP (numbers 0x000F, 0x00FF, 0x00F0, 0x0FF0, 0x0F00 and 0x0F0F - funnily the most significant nibble isn't checked for some reason) to DRAM.
+- These values are checked again, and the test results in an error code at the first mistake it founds.
+- Finally the same values are written again but setting the overwrite flag in EXT6 when programming the external register to write to DRAM.
+- Values are checked again.
+- If we got to this point without an error, the test ends with a success code (a = 0001).
+
+```
+c5f9 -- 0000 -- 030A      		ld    -, (r6--)
+c5fa -- 0001 -- 0512      		ld    (r6), x
+c5fb -- 0002 -- 030A      		ld    -, (r6--)
+c5fc -- 0003 -- 0522      		ld    (r6), y
+c5fd -- 0004 -- 030A      		ld    -, (r6--)
+c5fe -- 0005 -- 0542      		ld    (r6), st 			# Backup registers
+c5ff -- 0006 -- 0840 0060 		ld    st, 0x0060
+c601 -- 0008 -- 0810 0004 		ld    x, 0x0004 		# number of test runs to attempt
+c603 -- 000A -- 030A      		ld    -, (r6--)
+c604 -- 000B -- 0512      		ld    (r6), x
+c605 -- 000C -- 030A      		ld    -, (r6--)
+c606 -- 000D -- 0D02 0011 		ld    (r6), 0x0011 		# set return point
+c608 -- 000F -- 0860 0032 		bra   0x0032			# clean DRAM and execute tests
+
+c60a -- 0011 -- E800 0001 		eor   a, 0x0001 		# did we have a success with the test we just run?
+c60c -- 0013 -- 4C50 0026 		bra   nz, 0x0026 		# if not, clean DRAM and return with error code (a = 2)
+c60e -- 0015 -- 033E      		ld    a, (r6++)
+c60f -- 0016 -- 2800 0001 		sub   a, 0x0001
+c611 -- 0018 -- 0013      		ld    x, a 				# we restore the counter for test runs, and update it
+c612 -- 0019 -- 4C50 000A 		bra   nz, 0x000a 		# if we need to perform more tests (5 in total), keep going
+c614 -- 001B -- 030A      		ld    -, (r6--)
+c615 -- 001C -- 0D02 0020 		ld    (r6), 0x0020
+c617 -- 001E -- 0860 0127 		bra   0x0127 			# clear DRAM
+c619 -- 0020 -- 034E      		ld    st, (r6++)
+c61a -- 0021 -- 032E      		ld    y, (r6++)
+c61b -- 0022 -- 031E      		ld    x, (r6++)
+c61c -- 0023 -- 0830 0001 		ld    a, 0x0001
+c61e -- 0025 -- 036E      		bra   (r6++) 			# restore registers and go back to caller with success code (a=1)
+
+c61f -- 0026 -- 031E      		ld    x, (r6++)
+c620 -- 0027 -- 030A      		ld    -, (r6--)
+c621 -- 0028 -- 0D02 002C 		ld    (r6), 0x002c
+c623 -- 002A -- 0860 0127 		bra   0x0127 			# clean DRAM
+c625 -- 002C -- 034E      		ld    st, (r6++)
+c626 -- 002D -- 032E      		ld    y, (r6++)
+c627 -- 002E -- 031E      		ld    x, (r6++)
+c628 -- 002F -- 0830 0002 		ld    a, 0x0002
+c62a -- 0031 -- 036E      		bra   (r6++) 			# restore registers and return to caller with error result (a = 2)
+
+c62b -- 0032 -- 030A      		ld    -, (r6--)
+c62c -- 0033 -- 0D02 0037 		ld    (r6), 0x0037
+c62e -- 0035 -- 0860 0127 		bra   0x0127 			# Before doing anything, clear DRAM
+c630 -- 0037 -- 08E0 0000 		ld    ext6, 0x0000
+c632 -- 0039 -- 08E0 0818 		ld    ext6, 0x0818
+c634 -- 003B -- 0009      		ld    -, ext1 			# reading from DRAM with EXT1, auto-increment
+c635 -- 003C -- 0810 4000 		ld    x, 0x4000 		# outer loop size
+c637 -- 003E -- 08F0 0000 		ld    ext7, 0x0000
+ 														# outer loop starts here
+c639 -- 0040 -- 0820 0004 		ld    y, 0x0004			# inner loop size, 4 reads
+  														# inner loop starts here
+c63b -- 0042 -- 0039      		ld    a, ext1 			# read
+c63c -- 0043 -- E800 0000 		eor   a, 0x0000 		# is it 0?
+c63e -- 0045 -- 4C50 0124 		bra   nz, 0x0124 		# if not, return with error code (a=2)
+c640 -- 0047 -- 0032      		ld    a, y
+c641 -- 0048 -- 2800 0001 		sub   a, 0x0001
+c643 -- 004A -- 0023      		ld    y, a
+c644 -- 004B -- 4C50 0042 		bra   nz, 0x0042		# loop back - inner loop
+c646 -- 004D -- 0031      		ld    a, x
+c647 -- 004E -- 2800 0001 		sub   a, 0x0001
+c649 -- 0050 -- 0013      		ld    x, a
+c64a -- 0051 -- 4C50 0040 		bra   nz, 0x0040 		# loop back outer loop
+
+c64c -- 0053 -- 08E0 0002 		ld    ext6, 0x0002		# this routine copies ROM data to DRAM
+c64e -- 0055 -- 08E0 0800 		ld    ext6, 0x0800		
+c650 -- 0057 -- 0008      		ld    -, ext0 			# reading from ROM[0002] through EXT0, autoincrement
+c651 -- 0058 -- 08E0 0002 		ld    ext6, 0x0002
+c653 -- 005A -- 08E0 0818 		ld    ext6, 0x0818
+c655 -- 005C -- 0080      		ld    ext0, - 			# writing to DRAM[0002] through EXT0, autoincrement
+c656 -- 005D -- 0810 3FFE 		ld    x, 0x3ffe 		# outer loop size
+c658 -- 005F -- 08F0 0000 		ld    ext7, 0x0000
+c65a -- 0061 -- 0820 0004 		ld    y, 0x0004 		# inner loop size
+c65c -- 0063 -- 0038      		ld    a, ext0
+c65d -- 0064 -- 0083      		ld    ext0, a 			# copy from ROM to DRAM
+c65e -- 0065 -- 0032      		ld    a, y
+c65f -- 0066 -- 2800 0001 		sub   a, 0x0001
+c661 -- 0068 -- 0023      		ld    y, a
+c662 -- 0069 -- 4C50 0063 		bra   nz, 0x0063 		# inner jump loop
+c664 -- 006B -- 0031      		ld    a, x
+c665 -- 006C -- 2800 0001 		sub   a, 0x0001
+c667 -- 006E -- 0013      		ld    x, a
+c668 -- 006F -- 4C50 0061 		bra   nz, 0x0061 		# outer jump loop
+
+c66a -- 0071 -- 08E0 0002 		ld    ext6, 0x0002		# this routine checks ROM-DRAM copy
+c66c -- 0073 -- 08E0 0818 		ld    ext6, 0x0818
+c66e -- 0075 -- 0008      		ld    -, ext0 			# reading from DRAM[0002] through EXT0 with auto-increment
+c66f -- 0076 -- 08E0 0002 		ld    ext6, 0x0002
+c671 -- 0078 -- 08E0 0800 		ld    ext6, 0x0800
+c673 -- 007A -- 0009      		ld    -, ext1 			# reading from ROM[0002] through EXT1 with auto-increment		
+c674 -- 007B -- 0810 3FFE 		ld    x, 0x3ffe			# outer loop size
+c676 -- 007D -- 08F0 0000 		ld    ext7, 0x0000
+ 														# outer loop starts here
+c678 -- 007F -- 0820 0004 		ld    y, 0x0004 		# inner loop size
+  														# inner loop starts here
+c67a -- 0081 -- 0039      		ld    a, ext1
+c67b -- 0082 -- E008      		eor   a, ext0
+c67c -- 0083 -- 4C50 0124 		bra   nz, 0x0124		# is data from DRAM correct? if not, return with error code (a=2)
+c67e -- 0085 -- 0032      		ld    a, y
+c67f -- 0086 -- 2800 0001 		sub   a, 0x0001
+c681 -- 0088 -- 0023      		ld    y, a
+c682 -- 0089 -- 4C50 0081 		bra   nz, 0x0081 		# inner loop
+c684 -- 008B -- 0031      		ld    a, x
+c685 -- 008C -- 2800 0001 		sub   a, 0x0001
+c687 -- 008E -- 0013      		ld    x, a
+c688 -- 008F -- 4C50 007F 		bra   nz, 0x007f 		# outer loop
+
+c68a -- 0091 -- 08E0 0002 		ld    ext6, 0x0002 		# This new test writes with specific data to DRAM
+c68c -- 0093 -- 08E0 0818 		ld    ext6, 0x0818
+c68e -- 0095 -- 0080      		ld    ext0, - 			# writes to DRAM[0002] with autoincrement through EXT0
+c68f -- 0096 -- 0810 2AA8 		ld    x, 0x2aa8 		# loop size
+c691 -- 0098 -- 08F0 0000 		ld    ext7, 0x0000
+ 														# loop
+c693 -- 009A -- 0880 000F 		ld    ext0, 0x000f 		# do these writes 2AA9 times
+c695 -- 009C -- 0880 00FF 		ld    ext0, 0x00ff
+c697 -- 009E -- 0880 00F0 		ld    ext0, 0x00f0
+c699 -- 00A0 -- 0880 0FF0 		ld    ext0, 0x0ff0
+c69b -- 00A2 -- 0880 0F00 		ld    ext0, 0x0f00
+c69d -- 00A4 -- 0880 0F0F 		ld    ext0, 0x0f0f 		# weird values but whatever
+c69f -- 00A6 -- 0031      		ld    a, x
+c6a0 -- 00A7 -- 2800 0001 		sub   a, 0x0001
+c6a2 -- 00A9 -- 0013      		ld    x, a
+c6a3 -- 00AA -- 4C50 009A 		bra   nz, 0x009a 		# loop!
+
+c6a5 -- 00AC -- 08E0 0002 		ld    ext6, 0x0002 		# this routine checks the previous writes
+c6a7 -- 00AE -- 08E0 0818 		ld    ext6, 0x0818
+c6a9 -- 00B0 -- 0008      		ld    -, ext0 			# writes to DRAM[0002] with autoincrement through EXT0
+c6aa -- 00B1 -- 0810 2AA8 		ld    x, 0x2aa8 		# loop size
+c6ac -- 00B3 -- 08F0 0000 		ld    ext7, 0x0000
+c6ae -- 00B5 -- 0038      		ld    a, ext0
+c6af -- 00B6 -- E800 000F 		eor   a, 0x000f 		
+c6b1 -- 00B8 -- 4C50 0124 		bra   nz, 0x0124		# first check
+c6b3 -- 00BA -- 0038      		ld    a, ext0
+c6b4 -- 00BB -- E800 00FF 		eor   a, 0x00ff
+c6b6 -- 00BD -- 4C50 0124 		bra   nz, 0x0124 		# second check
+c6b8 -- 00BF -- 0038      		ld    a, ext0
+c6b9 -- 00C0 -- E800 00F0 		eor   a, 0x00f0
+c6bb -- 00C2 -- 4C50 0124 		bra   nz, 0x0124 		# third check
+c6bd -- 00C4 -- 0038      		ld    a, ext0
+c6be -- 00C5 -- E800 0FF0 		eor   a, 0x0ff0 
+c6c0 -- 00C7 -- 4C50 0124 		bra   nz, 0x0124 		# fourth check
+c6c2 -- 00C9 -- 0038      		ld    a, ext0
+c6c3 -- 00CA -- E800 0F00 		eor   a, 0x0f00
+c6c5 -- 00CC -- 4C50 0124 		bra   nz, 0x0124 		# fifth check
+c6c7 -- 00CE -- 0038      		ld    a, ext0
+c6c8 -- 00CF -- E800 0F0F 		eor   a, 0x0f0f
+c6ca -- 00D1 -- 4C50 0124 		bra   nz, 0x0124 		# sixth check
+c6cc -- 00D3 -- 0031      		ld    a, x
+c6cd -- 00D4 -- 2800 0001 		sub   a, 0x0001
+c6cf -- 00D6 -- 0013      		ld    x, a
+c6d0 -- 00D7 -- 4C50 00B5 		bra   nz, 0x00b5 		# loop!
+
+c6d2 -- 00D9 -- 08E0 0002 		ld    ext6, 0x0002
+c6d4 -- 00DB -- 08E0 0C18 		ld    ext6, 0x0c18
+c6d6 -- 00DD -- 0080      		ld    ext0, - 			# writes to DRAM[0002] with autoincrement and overwrite bit set
+c6d7 -- 00DE -- 0810 2AA8 		ld    x, 0x2aa8			# loop size
+c6d9 -- 00E0 -- 08F0 0000 		ld    ext7, 0x0000
+c6db -- 00E2 -- 0880 000F 		ld    ext0, 0x000f
+c6dd -- 00E4 -- 0880 00FF 		ld    ext0, 0x00ff
+c6df -- 00E6 -- 0880 00F0 		ld    ext0, 0x00f0
+c6e1 -- 00E8 -- 0880 0FF0 		ld    ext0, 0x0ff0
+c6e3 -- 00EA -- 0880 0F00 		ld    ext0, 0x0f00
+c6e5 -- 00EC -- 0880 0F0F 		ld    ext0, 0x0f0f		# now this is using the overwrite mode, 0 nibbles won't be written
+c6e7 -- 00EE -- 0031      		ld    a, x
+c6e8 -- 00EF -- 2800 0001 		sub   a, 0x0001		
+c6ea -- 00F1 -- 0013      		ld    x, a
+c6eb -- 00F2 -- 4C50 00E2 		bra   nz, 0x00e2 		# loop back!
+
+c6ed -- 00F4 -- 08E0 0002 		ld    ext6, 0x0002		# checking the previous writes
+c6ef -- 00F6 -- 08E0 0818 		ld    ext6, 0x0818
+c6f1 -- 00F8 -- 0008      		ld    -, ext0
+c6f2 -- 00F9 -- 0810 2AA8 		ld    x, 0x2aa8 		# loop size
+c6f4 -- 00FB -- 08F0 0000 		ld    ext7, 0x0000
+c6f6 -- 00FD -- 0038      		ld    a, ext0
+c6f7 -- 00FE -- E800 000F 		eor   a, 0x000f			# check each individual write
+c6f9 -- 0100 -- 4C50 0124 		bra   nz, 0x0124 		# and fail if it didn't match expected value
+c6fb -- 0102 -- 0038      		ld    a, ext0
+c6fc -- 0103 -- E800 00FF 		eor   a, 0x00ff
+c6fe -- 0105 -- 4C50 0124 		bra   nz, 0x0124
+c700 -- 0107 -- 0038      		ld    a, ext0
+c701 -- 0108 -- E800 00F0 		eor   a, 0x00f0
+c703 -- 010A -- 4C50 0124 		bra   nz, 0x0124
+c705 -- 010C -- 0038      		ld    a, ext0
+c706 -- 010D -- E800 0FF0 		eor   a, 0x0ff0
+c708 -- 010F -- 4C50 0124 		bra   nz, 0x0124
+c70a -- 0111 -- 0038      		ld    a, ext0
+c70b -- 0112 -- E800 0F00 		eor   a, 0x0f00
+c70d -- 0114 -- 4C50 0124 		bra   nz, 0x0124
+c70f -- 0116 -- 0038      		ld    a, ext0
+c710 -- 0117 -- E800 0F0F 		eor   a, 0x0f0f
+c712 -- 0119 -- 4C50 0124 		bra   nz, 0x0124
+c714 -- 011B -- 0031      		ld    a, x
+c715 -- 011C -- 2800 0001 		sub   a, 0x0001			
+c717 -- 011E -- 0013      		ld    x, a
+c718 -- 011F -- 4C50 00FD 		bra   nz, 0x00fd		# loop back
+c71a -- 0121 -- 0830 0001 		ld    a, 0x0001
+c71c -- 0123 -- 036E      		bra   (r6++) 			# if we're done jump back to caller address, with A = 0001
+
+c71d -- 0124 -- 0830 0002 		ld    a, 0x0002
+c71f -- 0126 -- 036E      		bra   (r6++) 			# Return with error code A=2
+
+c720 -- 0127 -- 030A      		ld    -, (r6--)			# this is a routine to clear the whole DRAM
+c721 -- 0128 -- 0512      		ld    (r6), x
+c722 -- 0129 -- 08E0 0000 		ld    ext6, 0x0000
+c724 -- 012B -- 08E0 0818 		ld    ext6, 0x0818
+c726 -- 012D -- 00C0      		ld    ext4, - 			# read from DRAM autoincrement
+c727 -- 012E -- 0830 4000 		ld    a, 0x4000 		# loop size
+c729 -- 0130 -- 08F0 0000 		ld    ext7, 0x0000
+c72b -- 0132 -- 0810 0000 		ld    x, 0x0000
+c72d -- 0134 -- 00C1      		ld    ext4, x
+c72e -- 0135 -- 00C1      		ld    ext4, x
+c72f -- 0136 -- 00C1      		ld    ext4, x
+c730 -- 0137 -- 00C1      		ld    ext4, x 			# clearing stuff
+c731 -- 0138 -- 2800 0001 		sub   a, 0x0001
+c733 -- 013A -- 4C50 0134 		bra   nz, 0x0134 		# loop
+c735 -- 013C -- 0830 0000 		ld    a, 0x0000
+c737 -- 013E -- 031E      		ld    x, (r6++)
+c738 -- 0140 -- 036E      		bra   (r6++) 			# go back with A = 0000
+```
+
+### 4 - DSP IRAM R/W
+
+#### Mega Drive side
+
+Refer to test 2 for information on the communication between the SVP side and MD side for these tests.
+
+#### SVP side
+
+This test follows the same communication scheme between SVP and MD sides, please refer to the section for test 2 for more details on it. What follows are details on the actual test being run at this point.
+
+The purpose of this specific test is verifying that writes and reads to IRAM are working OK. While the test is run as part of the same "communications hub" as the other tests, it has its own different touches:
+
+- It's got its own IRAM routine to copy code there. For some reason it doesn't use the specific routine used by the other tests.
+- It also uses different codes for success / error scenarios (success = 0000, error = FFFF). This makes me think that these tests were written before the rest, or that a different developer worked on these. These test codes are finally converted to the ones understood by the "test hub" (success = 0001, error = 0002).
+
+The flow followed by the test is simple:
+
+- Copy ROM header to IRAM (almost around the area where SVP code starts).
+- Check these first writes. Any error results in a return with failure (a = FFFF).
+- Test then writes a small routine to IRAM (from address 0x300) and jumps to it.
+- The routine (ran from IRAM) does a bit of the same - copying the first 0x300 words of ROM data to IRAM.
+- It checks the writes and returns the appropiate error code.
+- This whole flow is called 0x100 times! After that, if we still are successful we return with a success code (0x0001), otherwise with an error (0x0002).
+
+
+What follows is the test routine itself:
+
+```
+c739 -- 0840 0060  		ld    st, 0x0060
+c73b -- 0820 0100  		ld    y, 0x0100 		# outer loop size
+c73d -- 08E0 0000  		ld    ext6, 0x0000
+c73f -- 08E0 0800  		ld    ext6, 0x0800
+c741 -- 000C       		ld    -, ext4 			# reading from ROM autoincrement
+c742 -- 08E0 8000  		ld    ext6, 0x8000
+c744 -- 08E0 081C  		ld    ext6, 0x081c
+c746 -- 00C0       		ld    ext4, - 			# writes to IRAM with autoincrement
+c747 -- 0830 03F8  		ld    a, 0x03f8 		# loop size
+c749 -- 08F0 0000  		ld    ext7, 0x0000
+c74b -- 001C       		ld    x, ext4
+c74c -- 00C1       		ld    ext4, x 			# copying ROM initial area to IRAM
+c74d -- 2800 0001  		sub   a, 0x0001
+c74f -- 4C50 C74B  		bra   nz, 0xc74b 		# loop back
+
+c751 -- 1800       		ld    r0, 0x00
+c752 -- 0C00 0000  		ld    (r0), 0x0000 		# pointing to IRAM area (from the DSP internal view)
+c754 -- 0810 03F8  		ld    x, 0x03f8
+c756 -- 08E0 0000  		ld    ext6, 0x0000
+c758 -- 08E0 0800  		ld    ext6, 0x0800
+c75a -- 000C       		ld    -, ext4			# reading from ROM area with autoincrement
+c75b -- 003C       		ld    a, ext4			# read loop
+c75c -- EA00       		eor   a, ((r0)+!) 		# compares with data gotten directly from DSP
+c75d -- 4C50 C78C  		bra   nz, 0xc78c 		# if there's an error, return to caller with an error code
+c75f -- 0031       		ld    a, x
+c760 -- 2800 0001  		sub   a, 0x0001
+c762 -- 0013       		ld    x, a
+c763 -- 4C50 C75B  		bra   nz, 0xc75b		# keep reading
+
+c765 -- 1800       		ld    r0, 0x00 			# IRAM copy routine
+c766 -- 0C00 C78F  		ld    (r0), 0xc78f 		# copying code from C78F
+c768 -- 08E0 8300  		ld    ext6, 0x8300
+c76a -- 08E0 081C  		ld    ext6, 0x081c
+c76c -- 00C0       		ld    ext4, - 			# writing to IRAM[300] with autoincrement
+c76d -- 08F0 0000  		ld    ext7, 0x0000
+c76f -- 0810 0080  		ld    x, 0x0080 		# loop size
+c771 -- 0A30       		ld    a, ((r0)+!) 		# read from ROM
+c772 -- 00C3       		ld    ext4, a 			# copy to IRAM
+c773 -- 0031       		ld    a, x
+c774 -- 2800 0001  		sub   a, 0x0001 
+c776 -- 0013       		ld    x, a
+c777 -- 4C50 C771  		bra   nz, 0xc771 		# keep reading
+
+c779 -- 1800       		ld    r0, 0x00
+c77a -- 030A       		ld    -, (r6--)
+c77b -- 0D02 C77F  		ld    (r6), 0xc77f 		# return point from IRAM subroutine
+c77d -- 0860 0300  		bra   0x0300  			# execute the routine in IRAM
+c77f -- 6800 0000  		cmp   a, 0x0000
+c781 -- 4C50 C78C  		bra   nz, 0xc78c		# was the routine successful (a=0)? if not, return with an error code
+
+c783 -- 0032       		ld    a, y
+c784 -- 2800 0001  		sub   a, 0x0001
+c786 -- 0023       		ld    y, a
+c787 -- 4C50 C73D  		bra   nz, 0xc73d 		# outer loop (this whole test is run 0x100 times!)
+
+c789 -- 0830 0001  		ld    a, 0x0001
+c78b -- 036E       		bra   (r6++)			# if we got through here, go back with A = 0001 (success)
+
+c78c -- 0830 0002  		ld    a, 0x0002
+c78e -- 036E       		bra   (r6++)			# return to caller with an error code (a = 2)
+```
+
+And next is the routine copied to IRAM to test writes from ROM to IRAM:
+
+```
+c78f -- 0300 -- 08E0 0000  		ld    ext6, 0x0000
+c791 -- 0302 -- 08E0 0800  		ld    ext6, 0x0800
+c793 -- 0304 -- 000C       		ld    -, ext4
+c794 -- 0305 -- 08E0 8000  		ld    ext6, 0x8000
+c796 -- 0307 -- 08E0 081C  		ld    ext6, 0x081c
+c798 -- 0309 -- 00C0       		ld    ext4, - 			# copying ROM area[0000] to IRAM[0000]
+c799 -- 030A -- 0830 0300  		ld    a, 0x0300			# 300 words
+c79b -- 030C -- 08F0 0000  		ld    ext7, 0x0000
+c79d -- 030E -- 001C       		ld    x, ext4
+c79e -- 030F -- 00C1       		ld    ext4, x
+c79f -- 0310 -- 2800 0001  		sub   a, 0x0001
+c7a1 -- 0312 -- 4C50 030E  		bra   nz, 0x030e 		# loop back
+
+c7a3 -- 0314 -- 1800       		ld    r0, 0x00 			# this is checking the previous write to IRAM
+c7a4 -- 0315 -- 0C00 0000  		ld    (r0), 0x0000
+c7a6 -- 0317 -- 0810 0300  		ld    x, 0x0300 		# loop size
+c7a8 -- 0319 -- 08E0 0000  		ld    ext6, 0x0000
+c7aa -- 031B -- 08E0 0800  		ld    ext6, 0x0800
+c7ac -- 031D -- 000C       		ld    -, ext4
+c7ad -- 031E -- 003C       		ld    a, ext4 			# reads from ROM area
+c7ae -- 031F -- EA00       		eor   a, ((r0)+!)
+c7af -- 0320 -- 4C50 032C  		bra   nz, 0x032c 		# if there was an error, return with error code (a = FFFF)
+c7b1 -- 0322 -- 0031       		ld    a, x
+c7b2 -- 0323 -- 2800 0001  		sub   a, 0x0001
+c7b4 -- 0325 -- 0013       		ld    x, a
+c7b5 -- 0326 -- 4C50 031E  		bra   nz, 0x031e		# loop back
+
+c7b7 -- 0328 -- 0830 0000  		ld    a, 0x0000 		# If we got to this point, the test was a success
+c7b9 -- 032A -- 036E       		bra   (r6++)			# return with a success code (a = 0000)
+
+c7ba -- 032B -- 036E       		bra   (r6++)			# this jump is never accessed :shrugs:
+
+c7bb -- 032C -- 0830 FFFF  		ld    a, 0xffff 		# return with an error (a = FFFF)
+c7bd -- 032E -- 036E       		bra   (r6++) 			
+c7be -- 032F -- 036E       		bra   (r6++)			# this jump is never accessed :shrugs
+```
+
+### 5 - DSP DRAM OVER WRITE
+
+#### Mega Drive side
+
+This test differs a bit from the previous tests even though is also based on the SVP side. Once the handshake with SVP is done (in the same way as previous tests), the Mega Drive side waits for SVP to write 0xABCD at the start of DRAM. Once that happens, Mega Drive side writes two values into DRAM (0x0000 at start and 0xFFFF at end) and starts monitoring it while the SVP is testing writes using the overwrite bit in the external registers. It does that for 0xFFFF times to make sure those two values stay the same.
+
+After that another test happens. The Mega Drive side writes 0xEEEE into DRAM address 0x8000 (value checked by SVP) and starts listening for responses from the SVP side: 
+
+- MD writes 0xEEEE and listens for a notice from SVP side (a negative number in EXT0 is considered a non-response).
+- SVP must write a test id ("T" followed by a number), otherwise we consider this a failed test.
+- MD writes "SV" to the SVP side asking for the test to begin. Waits for a response.
+- SVP responds. If it's "GO" the test is a success, otherwise it's a failure.
+
+```
+                lea     ($310000).l,a3 	    ; pointing to DRAM[8000]
+                move.w  #3,d1 				; test identifier (3)
+                move.w  #0,(a3) 			; write 0 in DRAM pointer start
+                move.w  #$5356,d0
+                bsr.w   sub_1C068 			; send "SV" to SVP side to start handshake
+                tst.l   d0
+                bmi.w   loc_1BF44
+                bsr.w   sub_1C072 			; listen to response from SVP
+                tst.l   d0 			
+                bmi.w   loc_1BF44  		 	; mark test as an error if this is a negative response
+                cmpi.w  #$4F4B,d0 			; did we get "GO"?
+                bne.w   loc_1BF44 			; any other response is a failure
+                move.w  #$5400,d0
+                move.b  d1,d0
+                bsr.w   sub_1C068			; send "T 0003" (T + test id) to SVP side
+                tst.l   d0
+                bmi.w   loc_1BF44
+loc_1BFEA:
+                move.w  ($300000).l,d7 		; pointing to DRAM start
+                cmpi.w  #$ABCD,d7
+                bne.s   loc_1BFEA 			; wait until SVP has written 0xABCD in DRAM[0000]
+                move.w  #$FFFF,d3  			; loop counter for write-read loop
+                lea     ($300000).l,a4
+                lea     ($31FFFE).l,a5
+                move.w  #0,d5
+                move.w  #$FFFF,d4
+                move.w  d5,(a5) 			; write 0x0000 into DRAM[FFFF] (DRAM end)
+                move.w  d4,(a4) 			; write 0xFFFF into DRAM[0000] (DRAM start)
+loc_1C012: 
+                cmp.w   (a4),d4 	 		; let's read now from DRAM, is the first value the same we wrote?		
+                bne.w   loc_1C028 		 	; otherwise fail
+                cmp.w   (a5),d5 			; same thing at the other side of DRAM
+                bne.w   loc_1C028 			; otherwise fail
+                dbf     d3,loc_1C012 		; keep checking - this is probably checking that writes with overwrite bit in SVP aren't messing with our data
+                moveq   #1,d2  			    ; if we got it this far, mark test as succesful
+                bra.w   loc_1C02A 			; and continue
+; ---------------------------------------------------------------------------
+loc_1C028:
+                moveq   #2,d2
+loc_1C02A:
+                move.w  #$EEEE,(a3) 	 ; write 0xEEEE into DRAM[8000] (value to be checked by SVP side of things)
+loc_1C02E:
+                bsr.w   sub_1C072 		 ; listen to SVP response
+                tst.l   d0
+                bmi.s   loc_1C02E 		 ; keep waiting until we get some positive result
+                move.w  d0,d1
+                andi.w  #$FF00,d1
+                cmpi.w  #$5300,d1 		 ; did we get a S<test_id> result? - this is probably waiting for SVP to be over with other stuff to be able to ask for a new test
+                bne.w   loc_1BF44 		 ; if not, fail
+                move.w  #$5356,d0
+                bsr.w   sub_1C068 		 ; send "SV" to SVP
+                tst.l   d0
+                bmi.w   loc_1BF44
+                bsr.w   sub_1C072 		 ; listen to SVP response
+                tst.l   d0
+                bmi.w   loc_1BF44 		 ; if we got a negative response, this is a failure
+                cmpi.w  #$4F4B,d0
+                bne.w   loc_1BF44 		 ; same thing if it isn't "GO"
+                move.w  d2,d0 			 ; otherwise we get the value for test result we've kept and return it
+                rts
+```
+
+### SVP side
+
+As with the Mega Drive side, the SVP part of this test does things way different than the other tests. While the Mega Drive is checking for the top and bottom addresses in DRAM for changes in the data it's written, the SVP side is writing on them with the overwrite bit set (and the value to write is 0000 - which means that we shouldn't be overwriting anything at all). The test also uses EXT0-EXT4 registers for this, to verify that there are no errors in their behavior. What's funny to me is that instead of relying on XST register for comms with Mega Drive, the whole communication between both sides seems to rely on a flag written by the Mega Drive side on DRAM address 0x8000 (value 0xEEEE). 
+
+There are also some weird writes to XST register (twice), which makes me think this test was probably written when the SVP was still in development and the whole XST/XST_Status scheme was still in the air. I need to check what writing to EXT0 in XST mode does in real hardware.
+
+```
+c2a3 -- 030A      		ld    -, (r6--)				# This whole area seems a sync routine between MD side and SVP
+c2a4 -- 0512      		ld    (r6), x
+c2a5 -- 030A      		ld    -, (r6--)
+c2a6 -- 0522      		ld    (r6), y
+c2a7 -- 030A      		ld    -, (r6--)
+c2a8 -- 0542      		ld    (r6), st 				# backing up registers
+c2a9 -- 0840 0060 		ld    st, 0x0060
+c2ab -- 0830 0000 		ld    a, 0x0000
+c2ad -- 0810 0000 		ld    x, 0x0000
+c2af -- 0820 0000 		ld    y, 0x0000
+c2b1 -- 08F0 0000 		ld    ext7, 0x0000
+c2b3 -- 08E0 8000 		ld    ext6, 0x8000
+c2b5 -- 08E0 0018 		ld    ext6, 0x0018			# Reads from DRAM[8000] - here we'll check for MD flag 0xEEEE
+c2b7 -- 0008      		ld    -, ext0
+c2b8 -- 08E0 0000 		ld    ext6, 0x0000
+c2ba -- 08E0 0418 		ld    ext6, 0x0418
+c2bc -- 0080      		ld    ext0, - 				# Writes to EXT0 in DRAM, overwrite - no increment
+c2bd -- 08E0 FFFF 		ld    ext6, 0xffff
+c2bf -- 08E0 0418 		ld    ext6, 0x0418
+c2c1 -- 0090      		ld    ext1, -				# Writes to EXT1 to DRAM in bottom, overwrite - no increment
+c2c2 -- 08E0 0000 		ld    ext6, 0x0000
+c2c4 -- 08E0 0418 		ld    ext6, 0x0418
+c2c6 -- 00A0      		ld    ext2, -				# Writes to EXT2 to DRAM start, overwrite - no increment
+c2c7 -- 08E0 FFFF 		ld    ext6, 0xffff
+c2c9 -- 08E0 0418 		ld    ext6, 0x0418
+c2cb -- 00B0      		ld    ext3, - 				# EXT3 writes to DRAM bottom with overwrite
+c2cc -- 0880 ABCD 		ld    ext0, 0xabcd 			# Writes to EXT0 abcd
+
+c2ce -- 0840 0000 		ld    st, 0x0000			
+c2d0 -- 0880 0000 		ld    ext0, 0x0000 			# Writing to XST State register - what does this do?
+c2d2 -- 0880 0000 		ld    ext0, 0x0000 			# twice, for good measure and confusion
+c2d4 -- 0840 0060 		ld    st, 0x0060
+c2d6 -- 0082      		ld    ext0, y 				# Writes to ext0-ext3 with overwrite, being Y = 0 we shouldn't be writing anything here
+c2d7 -- 0092      		ld    ext1, y
+c2d8 -- 00A2      		ld    ext2, y
+c2d9 -- 00B2      		ld    ext3, y
+c2da -- 0082      		ld    ext0, y
+c2db -- 0092      		ld    ext1, y
+c2dc -- 00A2      		ld    ext2, y
+c2dd -- 00B2      		ld    ext3, y
+c2de -- 0082      		ld    ext0, y
+c2df -- 0092      		ld    ext1, y
+c2e0 -- 00A2      		ld    ext2, y
+c2e1 -- 00B2      		ld    ext3, y
+c2e2 -- 0082      		ld    ext0, y
+c2e3 -- 0092      		ld    ext1, y
+c2e4 -- 00A2      		ld    ext2, y
+c2e5 -- 00B2      		ld    ext3, y
+c2e6 -- 0082      		ld    ext0, y
+c2e7 -- 0092      		ld    ext1, y
+c2e8 -- 00A2      		ld    ext2, y
+c2e9 -- 00B2      		ld    ext3, y
+c2ea -- 0082      		ld    ext0, y
+c2eb -- 0092      		ld    ext1, y
+c2ec -- 00A2      		ld    ext2, y
+c2ed -- 00B2      		ld    ext3, y
+c2ee -- 0082      		ld    ext0, y
+c2ef -- 0092      		ld    ext1, y
+c2f0 -- 00A2      		ld    ext2, y
+c2f1 -- 00B2      		ld    ext3, y
+c2f2 -- 0082      		ld    ext0, y
+c2f3 -- 0092      		ld    ext1, y
+c2f4 -- 00A2      		ld    ext2, y
+c2f5 -- 00B2      		ld    ext3, y
+c2f6 -- 0000      		nop
+c2f7 -- 0000      		nop
+c2f8 -- 0082      		ld    ext0, y
+c2f9 -- 0000      		nop
+c2fa -- 0000      		nop
+c2fb -- 0092      		ld    ext1, y
+c2fc -- 0000      		nop
+c2fd -- 0000      		nop
+c2fe -- 00A2      		ld    ext2, y
+c2ff -- 0000      		nop
+c300 -- 0000      		nop
+c301 -- 00B2      		ld    ext3, y
+c302 -- 0000      		nop
+c303 -- 0000      		nop
+
+## Here's a part where we introduce NOPs progressively between each PM write for quite some time, I'm gonna skip most of those:
+
 c57a -- 0082                        ld    ext0, y
 c57b -- 0000                        nop
 c57c -- 0000                        nop
@@ -909,687 +1163,348 @@ c592 -- 0000                        nop
 c593 -- 0000                        nop
 c594 -- 0000                        nop
 c595 -- 00B2                        ld    ext3, y
-c596 -- 0038                        ld    a, ext0  			# Then reads from EXT0, supposedly a PM in this moment?
-c597 -- E800 EEEE                   eor   a, 0xeeee 		# value has to match 0xEEEE to continue this section
-c599 -- 4D50 C59D                   bra   z, 0xc59d			# if sync is ok, go to C59D
+
+c596 -- 0038                        ld    a, ext0  			# Read from DRAM start again.
+c597 -- E800 EEEE                   eor   a, 0xeeee 		# Has the Mega Drive side written 0xEEEE (and we haven't modified it)?
+c599 -- 4D50 C59D                   bra   z, 0xc59d			# if sync is ok, return to caller with success code (a = 0001)
 c59b -- 4C00 C2CE                   bra   0xc2ce			# otherwise we run these writes to the ext registers again
 
 c59d -- 034E                        ld    st, (r6++)
 c59e -- 032E                        ld    y, (r6++)
 c59f -- 031E                        ld    x, (r6++)
 c5a0 -- 0830 0001                   ld    a, 0x0001
-c5a2 -- 036E                        bra   (r6++) 			# bring back ST, Y, X and A = 0001, return to 
+c5a2 -- 036E                        bra   (r6++) 			# bring back ST, Y, X, return with success code (A = 0001)
+```
 
 
-c5a3 -- 0830 C5A7                   ld    a, 0xc5a7
-c5a5 -- 0860 C8DA                   bra   0xc8da			# set parameters for IRAM write:
-c5a7 -- C5AA 												# origin C5AA 
-c5a8 -- 0048 												# when copied jump to IRAM[0048]
-c5a9 -- 0000
+### 6 - Pointer registers in DSP
 
-c5aa -- 030A                        ld    -, (r6--)
-c5ab -- 0512                        ld    (r6), x
-c5ac -- 030A                        ld    -, (r6--)
-c5ad -- 0522                        ld    (r6), y
-c5ae -- 030A                        ld    -, (r6--)
-c5af -- 0542                        ld    (r6), st 			# Store ST, Y, and X
-c5b0 -- 0840 0060                   ld    st, 0x0060
-c5b2 -- 0810 000A                   ld    x, 0x000a
-c5b4 -- 030A                        ld    -, (r6--)
-c5b5 -- 0512                        ld    (r6), x 			# Also store X = 000A
-c5b6 -- 030A                        ld    -, (r6--)
-c5b7 -- 0D02 0011                   ld    (r6), 0x0011 		# IRAM return address
-c5b9 -- 0860 0028                   bra   0x0028 			# jump to IRAM, with return address 0011
+#### Mega Drive side
 
-c5bb -- E800 0001                   eor   a, 0x0001
-c5bd -- 4C50 0021                   bra   nz, 0x0021 		# if A isn't 0001, go to IRAM 0021
+Refer to test 2 for information on the communication between the SVP side and MD side for these tests.
 
-c5bf -- 033E                        ld    a, (r6++)
-c5c0 -- 2800 0001                   sub   a, 0x0001
-c5c2 -- 0013                        ld    x, a
-c5c3 -- 4C50 000A                   bra   nz, 0x000a 		# Some counter and a possible loop in IRAM 0x000A
+#### SVP side
 
-c5c5 -- 034E                        ld    st, (r6++)
-c5c6 -- 032E                        ld    y, (r6++)
-c5c7 -- 031E                        ld    x, (r6++)
-c5c8 -- 0830 0001                   ld    a, 0x0001
-c5ca -- 036E                        bra   (r6++) 			# Restore ST, X, Y, and set A = 0001. Go back to wherever we came from
+This test follows the same communication scheme between SVP and MD sides, please refer to the section for test 2 for more details on it. What follows are details on the actual test being run at this point.
 
-c5cb -- 031E                        ld    x, (r6++)
-c5cc -- 034E                        ld    st, (r6++)
-c5cd -- 032E                        ld    y, (r6++)
-c5ce -- 031E                        ld    x, (r6++)
-c5cf -- 0830 0002                   ld    a, 0x0002 		# Restore X, ST, Y and X again? and anyway, A = 0002. Are A values operation descriptors?
-c5d1 -- 036E                        bra   (r6++)			# go back to wherever we came from
+As with most of the SVP-side tests, the test routine is copied to IRAM:
 
-c5d2 -- 1800                        ld    r0, 0x00 			# ROM checker routine, checking that values read from PMs and the internal DSP mem reader - this seems to be run in IRAM 0034
-c5d3 -- 0C00 0400                   ld    (r0), 0x0400
-c5d5 -- 08E0 0400                   ld    ext6, 0x0400
-c5d7 -- 08E0 0800                   ld    ext6, 0x0800 		
-c5d9 -- 0009                        ld    -, ext1 			# reading from address 0x400 (initial game code) through EXT1
-c5da -- 0810 7C00                   ld    x, 0x7c00 		# number of loops (64Kwords - each loop is two reads from ROM)
-c5dc -- 08F0 0000                   ld    ext7, 0x0000		# I don't know if this is restoring EXT6
-c5de -- 0039                        ld    a, ext1
-c5df -- EA00                        eor   a, ((r0)+!) 		# comparing with internal reads through the DSP mem reader
-c5e0 -- 4C50 0045                   bra   nz, 0x0045 		# if they don't match, jump to 0045
-c5e2 -- 0039                        ld    a, ext1
-c5e3 -- EA00                        eor   a, ((r0)+!)
-c5e4 -- 4C50 0045                   bra   nz, 0x0045 		# same thing
-c5e6 -- 0031                        ld    a, x
-c5e7 -- 2800 0001                   sub   a, 0x0001 		# loop dec
-c5e9 -- 0013                        ld    x, a
-c5ea -- 4C50 0034                   bra   nz, 0x0034		# loop back
+```
+c7bf -- 0830 C7C3 					ld    a, 0xc7c3
+c7c1 -- 0860 C8DA 					bra   0xc8da 			# jump to IRAM write routine, with params:
+c7c3 -- C7C6 	 											# origin = C7C6
+c7c4 -- 0114	 											# code size = 0x114
+c7c5 -- 0000 	 											# entry point
+```
 
-c5ec -- 0830 0001                   ld    a, 0x0001
-c5ee -- 036E                        bra   (r6++)			# return back to caller, with A identifier = 0001
+This test is mostly focused on testing pointer registers of the DSP, both to access ROM contents (with double addressing) and writing data to RAM Banks. These tests are repeated for 0x1A times. The flow goes as follows:
 
-c5ef -- 0830 0002                   ld    a, 0x0002
-c5f1 -- 036E                        bra   (r6++)			# return back to caller, with A identifier = 0002
+- The whole contents of SVP game code (except the SVP internal ROM - 0x400 - 0xFBFF) is read using pointer registers r0, r1, r2, r4 and r5, using double addressing (thus reading with the DSP internal view) and compared to what the PM can read. If there's an error, the test end with an error code.
+- After that, the same test is run but for pointer register r6. This is done separately as r6 is used for register backup and also to hold the return address from subroutines.
+- Then the whole contents of RAM Bank B are backed up in DRAM as RAM Bank B holds data used during all tests.
+- Once that's done, ROM contents are written to fill both RAM Banks and then checked. For these tests a pointer register for each RAM Bank are used: r0/r4, r1/r5 and r2/r6.
+- We restore RAM Bank B back and return a successful result A = 0001 (if something failed during the way, we stop the test and make sure to restore RAM Bank B before returning an error - A = 0002).
 
-c5f2 -- 0830 C5F6                   ld    a, 0xc5f6
-c5f4 -- 0860 C8DA                   bra   0xc8da 			# jump to IRAM write routine, with params:
-c5f6 -- C5F9 												# routine to write in C5F9
-c5f7 -- 0140 												# jump address after copy: IRAM[0140]
-c5f8 -- 0000
+The whole test routine (quite long) is as follows:
 
-c5f9 -- 030A                        ld    -, (r6--)
-c5fa -- 0512                        ld    (r6), x
-c5fb -- 030A                        ld    -, (r6--)
-c5fc -- 0522                        ld    (r6), y
-c5fd -- 030A                        ld    -, (r6--)
-c5fe -- 0542                        ld    (r6), st
-c5ff -- 0840 0060                   ld    st, 0x0060
-c601 -- 0810 0004                   ld    x, 0x0004
-c603 -- 030A                        ld    -, (r6--)
-c604 -- 0512                        ld    (r6), x
-c605 -- 030A                        ld    -, (r6--)
-c606 -- 0D02 0011                   ld    (r6), 0x0011
-c608 -- 0860 0032                   bra   0x0032			# call to ROM check routine, with possible return code of IRAM 0x0011
+```
+c7c6 -- 0000 -- 030A     		ld    -, (r6--)
+c7c7 -- 0001 -- 0512     		ld    (r6), x
+c7c8 -- 0002 -- 030A     		ld    -, (r6--)
+c7c9 -- 0003 -- 0522     		ld    (r6), y
+c7ca -- 0004 -- 030A     		ld    -, (r6--)
+c7cb -- 0005 -- 0542     		ld    (r6), st 			# backup ST, Y and X
+c7cc -- 0006 -- 0840 0060		ld    st, 0x0060
+c7ce -- 0008 -- 0810 000A		ld    x, 0x000a 		# number of test runs to execute
+c7d0 -- 000A -- 030A     		ld    -, (r6--)
+c7d1 -- 000B -- 0512     		ld    (r6), x
+c7d2 -- 000C -- 030A     		ld    -, (r6--)
+c7d3 -- 000D -- 0D02 0011		ld    (r6), 0x0011 		# return point from test subroutine
+c7d5 -- 000F -- 0860 0028		bra   0x0028 			# execute test
+c7d7 -- 0011 -- E800 0001		eor   a, 0x0001
+c7d9 -- 0013 -- 4C50 0021		bra   nz, 0x0021 		# did we get a return value of 0001 (success)? if not return error
+c7db -- 0015 -- 033E     		ld    a, (r6++)
+c7dc -- 0016 -- 2800 0001		sub   a, 0x0001
+c7de -- 0018 -- 0013     		ld    x, a
+c7df -- 0019 -- 4C50 000A		bra   nz, 0x000a 		# keep testing
 
-c60a -- E800 0001                   eor   a, 0x0001
-c60c -- 4C50 0026                   bra   nz, 0x0026 		# was this called with A = 0001, if not go to IRAM 0026
-c60e -- 033E                        ld    a, (r6++)
-c60f -- 2800 0001                   sub   a, 0x0001
-c611 -- 0013                        ld    x, a
-c612 -- 4C50 000A                   bra   nz, 0x000a 		# possible loop, jump back to 000A
+c7e1 -- 001B -- 034E     		ld    st, (r6++)
+c7e2 -- 001C -- 032E     		ld    y, (r6++)
+c7e3 -- 001D -- 031E     		ld    x, (r6++)
+c7e4 -- 001E -- 0830 0001		ld    a, 0x0001
+c7e6 -- 0020 -- 036E     		bra   (r6++) 			# restore registers and return with a success code (A = 0001)
 
-c614 -- 030A                        ld    -, (r6--)
-c615 -- 0D02 0020                   ld    (r6), 0x0020
-c617 -- 0860 0127                   bra   0x0127 			# jump to IRAM 0127, with possible return point of 0020?
+c7e7 -- 0021 -- 031E     		ld    x, (r6++)
+c7e8 -- 0022 -- 034E     		ld    st, (r6++)
+c7e9 -- 0023 -- 032E     		ld    y, (r6++)
+c7ea -- 0024 -- 031E     		ld    x, (r6++)
+c7eb -- 0025 -- 0830 0002		ld    a, 0x0002
+c7ed -- 0027 -- 036E     		bra   (r6++) 			# restore registers and return with an error code (A = 0002)
 
-c619 -- 034E                        ld    st, (r6++)
-c61a -- 032E                        ld    y, (r6++)
-c61b -- 031E                        ld    x, (r6++)
-c61c -- 0830 0001                   ld    a, 0x0001
-c61e -- 036E                        bra   (r6++) 			# A = 0001, jump to whatever we came from with X, Y and ST restored
+c7ee -- 0028 -- 1800     		ld    r0, 0x00 			# Checking reads from ROM in SVP area
+c7ef -- 0029 -- 1910     		ld    r1, 0x10
+c7f0 -- 002A -- 1A20     		ld    r2, 0x20
+c7f1 -- 002B -- 1C00     		ld    r4, 0x00
+c7f2 -- 002C -- 1D10     		ld    r5, 0x10
+c7f3 -- 002D -- 0C00 0400		ld    (r0), 0x0400
+c7f5 -- 002F -- 0C01 0400		ld    (r1), 0x0400
+c7f7 -- 0031 -- 0C02 0400		ld    (r2), 0x0400
+c7f9 -- 0033 -- 0D00 0400		ld    (r4), 0x0400
+c7fb -- 0035 -- 0D01 0400		ld    (r5), 0x0400 		# we're going to be checking most pointer registers (except soft stack and r6 as it's used for return addresses)
+c7fd -- 0037 -- 08E0 0400		ld    ext6, 0x0400
+c7ff -- 0039 -- 08E0 0800		ld    ext6, 0x0800
+c801 -- 003B -- 0009     		ld    -, ext1 			# reading from SVP area of the ROM with autoincrement through EXT1
+c802 -- 003C -- 0810 F7FF		ld    x, 0xf7ff 		# loop size
+c804 -- 003E -- 08F0 0000		ld    ext7, 0x0000
 
-c61f -- 031E                        ld    x, (r6++)
-c620 -- 030A                        ld    -, (r6--)
-c621 -- 0D02 002C                   ld    (r6), 0x002c
-c623 -- 0860 0127                   bra   0x0127 			# jump to IRAM 0127
+c806 -- 0040 -- 0029     		ld    y, ext1
+c807 -- 0041 -- 0032     		ld    a, y
+c808 -- 0042 -- EA00     		eor   a, ((r0)+!) 		# check ROM data
+c809 -- 0043 -- 4C50 0111		bra   nz, 0x0111 		# if data is not good, return with error code
 
-c625 -- 034E                        ld    st, (r6++)
-c626 -- 032E                        ld    y, (r6++)
-c627 -- 031E                        ld    x, (r6++)
-c628 -- 0830 0002                   ld    a, 0x0002
-c62a -- 036E                        bra   (r6++) 			# restore X, Y, ST, jump to wherever we came from with A = 0002
+c80b -- 0045 -- 0032     		ld    a, y
+c80c -- 0046 -- EA01     		eor   a, ((r1)+!) 		# again
+c80d -- 0047 -- 4C50 0111		bra   nz, 0x0111
+c80f -- 0049 -- 0032     		ld    a, y
+c810 -- 004A -- EA02     		eor   a, ((r2)+!) 		# again
+c811 -- 004B -- 4C50 0111		bra   nz, 0x0111
+c813 -- 004D -- 0032     		ld    a, y
+c814 -- 004E -- EB00     		eor   a, ((r4)+!) 		# again 
+c815 -- 004F -- 4C50 0111		bra   nz, 0x0111
+c817 -- 0051 -- 0032     		ld    a, y
+c818 -- 0052 -- EB01     		eor   a, ((r5)+!) 		# and another one
+c819 -- 0053 -- 4C50 0111		bra   nz, 0x0111
+c81b -- 0055 -- 0031     		ld    a, x
+c81c -- 0056 -- 2800 0001		sub   a, 0x0001
+c81e -- 0058 -- 0013     		ld    x, a
+c81f -- 0059 -- 4C50 0040		bra   nz, 0x0040 		# loop back (to cover all game code - except internal ROM)
 
-c62b -- 030A                        ld    -, (r6--)
-c62c -- 0D02 0037                   ld    (r6), 0x0037
-c62e -- 0860 0127                   bra   0x0127 			# jump to IRAM 0x0127 with return address of 0x0037
+c821 -- 005B -- 1800     		ld    r0, 0x00
+c822 -- 005C -- 1332     		ld    a, r6
+c823 -- 005D -- 0430     		ld    (r0), a
+c824 -- 005E -- 1E20     		ld    r6, 0x20 			# backup r6 to be able to test it too
+c825 -- 005F -- 0D02 0400		ld    (r6), 0x0400
+c827 -- 0061 -- 08E0 0400		ld    ext6, 0x0400
+c829 -- 0063 -- 08E0 0800		ld    ext6, 0x0800
+c82b -- 0065 -- 0009     		ld    -, ext1 			# reading from SVP area in the ROM
+c82c -- 0066 -- 0810 F7FF		ld    x, 0xf7ff 		# cover all game code
+c82e -- 0068 -- 08F0 0000		ld    ext7, 0x0000
+c830 -- 006A -- 0039     		ld    a, ext1
+c831 -- 006B -- EB02     		eor   a, ((r6)+!)
+c832 -- 006C -- 4D50 0072		bra   z, 0x0072 		# check, if data is correct keep reading
+c834 -- 006E -- 0230     		ld    a, (r0)			
+c835 -- 006F -- 1532     		ld    r6, a
+c836 -- 0070 -- 4C00 0111		bra   0x0111 			# if there was an error, we restore the return point and jump to the error return case
+c838 -- 0072 -- 0031     		ld    a, x
+c839 -- 0073 -- 2800 0001		sub   a, 0x0001
+c83b -- 0075 -- 0013     		ld    x, a
+c83c -- 0076 -- 4C50 006A		bra   nz, 0x006a 		# keep reading
 
-c630 -- 08E0 0000                   ld    ext6, 0x0000
-c632 -- 08E0 0818                   ld    ext6, 0x0818
-c634 -- 0009                        ld    -, ext1 			# reading from DRAM, auto-increment
-c635 -- 0810 4000                   ld    x, 0x4000 		# outer loop size
-c637 -- 08F0 0000                   ld    ext7, 0x0000
-c639 -- 0820 0004                   ld    y, 0x0004			# loop size, 4 reads
-c63b -- 0039                        ld    a, ext1 			# read
-c63c -- E800 0000                   eor   a, 0x0000 		# is it 0?
-c63e -- 4C50 0124                   bra   nz, 0x0124 		# if not go back to 0124
-c640 -- 0032                        ld    a, y
-c641 -- 2800 0001                   sub   a, 0x0001
-c643 -- 0023                        ld    y, a
-c644 -- 4C50 0042                   bra   nz, 0x0042		# loop back - inner loop
-c646 -- 0031                        ld    a, x
-c647 -- 2800 0001                   sub   a, 0x0001
-c649 -- 0013                        ld    x, a
-c64a -- 4C50 0040                   bra   nz, 0x0040 		# loop back outer loop
+c83e -- 0078 -- 0230     		ld    a, (r0)
+c83f -- 0079 -- 1532     		ld    r6, a 			# restore contents of r6
 
-c64c -- 08E0 0002                   ld    ext6, 0x0002		# this routine copies ROM data to DRAM
-c64e -- 08E0 0800                   ld    ext6, 0x0800		
-c650 -- 0008                        ld    -, ext0 			# reading from ROM[0002] through EXT0, autoincrement
-c651 -- 08E0 0002                   ld    ext6, 0x0002
-c653 -- 08E0 0818                   ld    ext6, 0x0818
-c655 -- 0080                        ld    ext0, - 			# writing to DRAM[0002] through EXT0, autoincrement
-c656 -- 0810 3FFE                   ld    x, 0x3ffe 		# outer loop size
-c658 -- 08F0 0000                   ld    ext7, 0x0000
-c65a -- 0820 0004                   ld    y, 0x0004 		# inner loop size
-c65c -- 0038                        ld    a, ext0
-c65d -- 0083                        ld    ext0, a 			# copy from ROM to DRAM
-c65e -- 0032                        ld    a, y
-c65f -- 2800 0001                   sub   a, 0x0001
-c661 -- 0023                        ld    y, a
-c662 -- 4C50 0063                   bra   nz, 0x0063 		# inner jump loop
-c664 -- 0031                        ld    a, x
-c665 -- 2800 0001                   sub   a, 0x0001
-c667 -- 0013                        ld    x, a
-c668 -- 4C50 0061                   bra   nz, 0x0061 		# outer jump loop
+c840 -- 007A -- 08E0 8000		ld    ext6, 0x8000
+c842 -- 007C -- 08E0 0818		ld    ext6, 0x0818
+c844 -- 007E -- 0090     		ld    ext1, - 			# Writes to DRAM with autoincrement
+c845 -- 007F -- 08E0 8000		ld    ext6, 0x8000
+c847 -- 0081 -- 08E0 0818		ld    ext6, 0x0818
+c849 -- 0083 -- 0009     		ld    -, ext1 			# Reads from DRAM with autoincrement
+c84a -- 0084 -- 1C00     		ld    r4, 0x00
+c84b -- 0085 -- 0810 0100		ld    x, 0x0100 		# loop size
+c84d -- 0087 -- 08F0 0000		ld    ext7, 0x0000
+c84f -- 0089 -- 033C     		ld    a, (r4++)
+c850 -- 008A -- 0093     		ld    ext1, a 			# we're backing up the contents of RAM Bank B to DRAM (it's used in the test code)
+c851 -- 008B -- 0031     		ld    a, x
+c852 -- 008C -- 2800 0001		sub   a, 0x0001
+c854 -- 008E -- 0013     		ld    x, a
+c855 -- 008F -- 4C50 0089		bra   nz, 0x0089 		# loop back
 
-c66a -- 08E0 0002                   ld    ext6, 0x0002		# this routine seems to check the previous ROM-DRAM copy
-c66c -- 08E0 0818                   ld    ext6, 0x0818
-c66e -- 0008                        ld    -, ext0 			# reading from DRAM[0002] through EXT0 with auto-increment
-c66f -- 08E0 0002                   ld    ext6, 0x0002
-c671 -- 08E0 0800                   ld    ext6, 0x0800
-c673 -- 0009                        ld    -, ext1 			# reading from ROM[0002] through EXT1 with auto-increment		
-c674 -- 0810 3FFE                   ld    x, 0x3ffe			# outer loop size
-c676 -- 08F0 0000                   ld    ext7, 0x0000
-c678 -- 0820 0004                   ld    y, 0x0004 		# inner loop size
-c67a -- 0039                        ld    a, ext1
-c67b -- E008                        eor   a, ext0
-c67c -- 4C50 0124                   bra   nz, 0x0124		# is data from DRAM correct? if not, jump to 0x0124
-c67e -- 0032                        ld    a, y
-c67f -- 2800 0001                   sub   a, 0x0001
-c681 -- 0023                        ld    y, a
-c682 -- 4C50 0081                   bra   nz, 0x0081 		# inner loop
-c684 -- 0031                        ld    a, x
-c685 -- 2800 0001                   sub   a, 0x0001
-c687 -- 0013                        ld    x, a
-c688 -- 4C50 007F                   bra   nz, 0x007f 		# outer loop
+c857 -- 0091 -- 1392     		ld    ext1, r6 			# backing up return address in DRAM too
+c858 -- 0092 -- 08E0 0000		ld    ext6, 0x0000
+c85a -- 0094 -- 08E0 0800		ld    ext6, 0x0800
+c85c -- 0096 -- 0008     		ld    -, ext0 			# reading ROM through EXT0 in autoincrement 
+c85d -- 0097 -- 1800     		ld    r0, 0x00
+c85e -- 0098 -- 1C00     		ld    r4, 0x00
+c85f -- 0099 -- 0810 0100		ld    x, 0x0100 		# loop size
+c861 -- 009B -- 08F0 0000		ld    ext7, 0x0000
+c863 -- 009D -- 0038     		ld    a, ext0
+c864 -- 009E -- 0434     		ld    (r0+!), a
+c865 -- 009F -- 0534     		ld    (r4+!), a 		# copy ROM contents using the DSP internal view to fill both RAM Banks
+c866 -- 00A0 -- 0031     		ld    a, x
+c867 -- 00A1 -- 2800 0001		sub   a, 0x0001
+c869 -- 00A3 -- 0013     		ld    x, a
+c86a -- 00A4 -- 4C50 009D		bra   nz, 0x009d 		# loop back
 
-c68a -- 08E0 0002                   ld    ext6, 0x0002 		# checks writes with nibbles
-c68c -- 08E0 0818                   ld    ext6, 0x0818
-c68e -- 0080                        ld    ext0, - 			# writes to DRAM[0002] with autoincrement through EXT0
-c68f -- 0810 2AA8                   ld    x, 0x2aa8 		# loop size
-c691 -- 08F0 0000                   ld    ext7, 0x0000
-c693 -- 0880 000F                   ld    ext0, 0x000f
-c695 -- 0880 00FF                   ld    ext0, 0x00ff
-c697 -- 0880 00F0                   ld    ext0, 0x00f0
-c699 -- 0880 0FF0                   ld    ext0, 0x0ff0
-c69b -- 0880 0F00                   ld    ext0, 0x0f00
-c69d -- 0880 0F0F                   ld    ext0, 0x0f0f 		# weird values but whatever
-c69f -- 0031                        ld    a, x
-c6a0 -- 2800 0001                   sub   a, 0x0001
-c6a2 -- 0013                        ld    x, a
-c6a3 -- 4C50 009A                   bra   nz, 0x009a 		# loop!
+c86c -- 00A6 -- 0810 0100		ld    x, 0x0100
+c86e -- 00A8 -- 0234     		ld    a, (r0+!)
+c86f -- 00A9 -- E304     		eor   a, (r4+!)			# checking writes to RAM banks,
+c870 -- 00AA -- 4C50 0103		bra   nz, 0x0103 		# if there's an error, restore RAM Bank B and return error code
+c872 -- 00AC -- 0031     		ld    a, x
+c873 -- 00AD -- 2800 0001		sub   a, 0x0001
+c875 -- 00AF -- 0013     		ld    x, a
+c876 -- 00B0 -- 4C50 00A8		bra   nz, 0x00a8 		# keep checking
 
-c6a5 -- 08E0 0002                   ld    ext6, 0x0002 		# again, this routine checks the previous writes
-c6a7 -- 08E0 0818                   ld    ext6, 0x0818
-c6a9 -- 0008                        ld    -, ext0 			# writes to DRAM[0002] with autoincrement through EXT0
-c6aa -- 0810 2AA8                   ld    x, 0x2aa8 		# loop size
-c6ac -- 08F0 0000                   ld    ext7, 0x0000
-c6ae -- 0038                        ld    a, ext0
-c6af -- E800 000F                   eor   a, 0x000f 		
-c6b1 -- 4C50 0124                   bra   nz, 0x0124		# first check
-c6b3 -- 0038                        ld    a, ext0
-c6b4 -- E800 00FF                   eor   a, 0x00ff
-c6b6 -- 4C50 0124                   bra   nz, 0x0124 		# second check
-c6b8 -- 0038                        ld    a, ext0
-c6b9 -- E800 00F0                   eor   a, 0x00f0
-c6bb -- 4C50 0124                   bra   nz, 0x0124 		# third check
-c6bd -- 0038                        ld    a, ext0
-c6be -- E800 0FF0                   eor   a, 0x0ff0 
-c6c0 -- 4C50 0124                   bra   nz, 0x0124 		# fourth check
-c6c2 -- 0038                        ld    a, ext0
-c6c3 -- E800 0F00                   eor   a, 0x0f00
-c6c5 -- 4C50 0124                   bra   nz, 0x0124 		# fifth check
-c6c7 -- 0038                        ld    a, ext0
-c6c8 -- E800 0F0F                   eor   a, 0x0f0f
-c6ca -- 4C50 0124                   bra   nz, 0x0124 		# sixth check
-c6cc -- 0031                        ld    a, x
-c6cd -- 2800 0001                   sub   a, 0x0001
-c6cf -- 0013                        ld    x, a
-c6d0 -- 4C50 00B5                   bra   nz, 0x00b5 		# loop!
+c878 -- 00B2 -- 08E0 1000		ld    ext6, 0x1000 		# this part does mostly the same thing but using r1/r5
+c87a -- 00B4 -- 08E0 0800		ld    ext6, 0x0800
+c87c -- 00B6 -- 0008     		ld    -, ext0 			# reading from ROM[1000] and autoincrement
+c87d -- 00B7 -- 1900     		ld    r1, 0x00
+c87e -- 00B8 -- 1D00     		ld    r5, 0x00
+c87f -- 00B9 -- 0810 0100		ld    x, 0x0100 		# loop size
+c881 -- 00BB -- 08F0 0000		ld    ext7, 0x0000
+c883 -- 00BD -- 0038     		ld    a, ext0
+c884 -- 00BE -- 0435     		ld    (r1+!), a
+c885 -- 00BF -- 0535     		ld    (r5+!), a 		# writing ROM data to both RAM banks
+c886 -- 00C0 -- 0031     		ld    a, x
+c887 -- 00C1 -- 2800 0001		sub   a, 0x0001
+c889 -- 00C3 -- 0013     		ld    x, a
+c88a -- 00C4 -- 4C50 00BD		bra   nz, 0x00bd 		# keep writing
 
-c6d2 -- 08E0 0002                   ld    ext6, 0x0002
-c6d4 -- 08E0 0C18                   ld    ext6, 0x0c18
-c6d6 -- 0080                        ld    ext0, - 			# writes to DRAM[0002] with autoincrement and overwrites
-c6d7 -- 0810 2AA8                   ld    x, 0x2aa8			# loop size
-c6d9 -- 08F0 0000                   ld    ext7, 0x0000
-c6db -- 0880 000F                   ld    ext0, 0x000f
-c6dd -- 0880 00FF                   ld    ext0, 0x00ff
-c6df -- 0880 00F0                   ld    ext0, 0x00f0
-c6e1 -- 0880 0FF0                   ld    ext0, 0x0ff0
-c6e3 -- 0880 0F00                   ld    ext0, 0x0f00
-c6e5 -- 0880 0F0F                   ld    ext0, 0x0f0f		# now this is using the overwrite mode, 0 nibbles won't be written
-c6e7 -- 0031                        ld    a, x
-c6e8 -- 2800 0001                   sub   a, 0x0001		
-c6ea -- 0013                        ld    x, a
-c6eb -- 4C50 00E2                   bra   nz, 0x00e2 		# loop back!
+c88c -- 00C6 -- 0810 0100		ld    x, 0x0100			# loop size
+c88e -- 00C8 -- 0235     		ld    a, (r1+!)
+c88f -- 00C9 -- E305     		eor   a, (r5+!) 		# checking data we just wrote
+c890 -- 00CA -- 4C50 0103		bra   nz, 0x0103 		# if there's an error, back up RAM Bank B and return an error
+c892 -- 00CC -- 0031     		ld    a, x
+c893 -- 00CD -- 2800 0001		sub   a, 0x0001
+c895 -- 00CF -- 0013     		ld    x, a
+c896 -- 00D0 -- 4C50 00C8		bra   nz, 0x00c8 		# keep checking
 
-c6ed -- 08E0 0002                   ld    ext6, 0x0002		# checking the previous writes
-c6ef -- 08E0 0818                   ld    ext6, 0x0818
-c6f1 -- 0008                        ld    -, ext0
-c6f2 -- 0810 2AA8                   ld    x, 0x2aa8 		# loop size
-c6f4 -- 08F0 0000                   ld    ext7, 0x0000
-c6f6 -- 0038                        ld    a, ext0
-c6f7 -- E800 000F                   eor   a, 0x000f			# cheeecks
-c6f9 -- 4C50 0124                   bra   nz, 0x0124
-c6fb -- 0038                        ld    a, ext0
-c6fc -- E800 00FF                   eor   a, 0x00ff
-c6fe -- 4C50 0124                   bra   nz, 0x0124
-c700 -- 0038                        ld    a, ext0
-c701 -- E800 00F0                   eor   a, 0x00f0
-c703 -- 4C50 0124                   bra   nz, 0x0124
-c705 -- 0038                        ld    a, ext0
-c706 -- E800 0FF0                   eor   a, 0x0ff0
-c708 -- 4C50 0124                   bra   nz, 0x0124
-c70a -- 0038                        ld    a, ext0
-c70b -- E800 0F00                   eor   a, 0x0f00
-c70d -- 4C50 0124                   bra   nz, 0x0124
-c70f -- 0038                        ld    a, ext0
-c710 -- E800 0F0F                   eor   a, 0x0f0f
-c712 -- 4C50 0124                   bra   nz, 0x0124
-c714 -- 0031                        ld    a, x
-c715 -- 2800 0001                   sub   a, 0x0001			
-c717 -- 0013                        ld    x, a
-c718 -- 4C50 00FD                   bra   nz, 0x00fd		# loop back
-c71a -- 0830 0001                   ld    a, 0x0001 		
-c71c -- 036E                        bra   (r6++) 			# if we're done jump back to caller address, with A = 0001
+c898 -- 00D2 -- 08E0 2000		ld    ext6, 0x2000 		# same routine but copying from ROM[2000]
+c89a -- 00D4 -- 08E0 0800		ld    ext6, 0x0800 		# to check r2 and r6
+c89c -- 00D6 -- 0008     		ld    -, ext0
+c89d -- 00D7 -- 1A00     		ld    r2, 0x00
+c89e -- 00D8 -- 1E00     		ld    r6, 0x00
+c89f -- 00D9 -- 0810 0100		ld    x, 0x0100 		# loop size
+c8a1 -- 00DB -- 08F0 0000		ld    ext7, 0x0000
+c8a3 -- 00DD -- 0038     		ld    a, ext0
+c8a4 -- 00DE -- 0436     		ld    (r2+!), a
+c8a5 -- 00DF -- 0536     		ld    (r6+!), a 		# copy ROM data to RAM Banks
+c8a6 -- 00E0 -- 0031     		ld    a, x
+c8a7 -- 00E1 -- 2800 0001		sub   a, 0x0001
+c8a9 -- 00E3 -- 0013     		ld    x, a
+c8aa -- 00E4 -- 4C50 00DD		bra   nz, 0x00dd 		# keep writing
 
-c71d -- 0830 0002                   ld    a, 0x0002
-c71f -- 036E                        bra   (r6++) 			# jump back to caller with A = 0002
+c8ac -- 00E6 -- 0810 0100		ld    x, 0x0100
+c8ae -- 00E8 -- 0236     		ld    a, (r2+!)
+c8af -- 00E9 -- E306     		eor   a, (r6+!) 		# checking data we just wrote
+c8b0 -- 00EA -- 4C50 0103		bra   nz, 0x0103 		# if there's an error, back up RAM Bank B and return an error
+c8b2 -- 00EC -- 0031     		ld    a, x 				
+c8b3 -- 00ED -- 2800 0001		sub   a, 0x0001
+c8b5 -- 00EF -- 0013     		ld    x, a
+c8b6 -- 00F0 -- 4C50 00E8		bra   nz, 0x00e8 		# keep checking
 
-c720 -- 030A                        ld    -, (r6--)			# this is a routine to clear the whole DRAM
-c721 -- 0512                        ld    (r6), x
-c722 -- 08E0 0000                   ld    ext6, 0x0000
-c724 -- 08E0 0818                   ld    ext6, 0x0818
-c726 -- 00C0                        ld    ext4, - 			# read from DRAM autoincrement
-c727 -- 0830 4000                   ld    a, 0x4000 		# loop size
-c729 -- 08F0 0000                   ld    ext7, 0x0000
-c72b -- 0810 0000                   ld    x, 0x0000
-c72d -- 00C1                        ld    ext4, x
-c72e -- 00C1                        ld    ext4, x
-c72f -- 00C1                        ld    ext4, x
-c730 -- 00C1                        ld    ext4, x 			# clearing stuff
-c731 -- 2800 0001                   sub   a, 0x0001
-c733 -- 4C50 0134                   bra   nz, 0x0134 		# loop
+c8b8 -- 00F2 -- 1C00     		ld    r4, 0x00 			# restore RAM Bank B
+c8b9 -- 00F3 -- 0810 0100		ld    x, 0x0100			# loop size
+c8bb -- 00F5 -- 08F0 0000		ld    ext7, 0x0000
+c8bd -- 00F7 -- 0039     		ld    a, ext1
+c8be -- 00F8 -- 053C     		ld    (r4++), a 		# copy data from DRAM to RAM Bank B
+c8bf -- 00F9 -- 0031     		ld    a, x
+c8c0 -- 00FA -- 2800 0001		sub   a, 0x0001
+c8c2 -- 00FC -- 0013     		ld    x, a
+c8c3 -- 00FD -- 4C50 00F7		bra   nz, 0x00f7 		# keep writing
 
-c735 -- 0830 0000                   ld    a, 0x0000
-c737 -- 031E                        ld    x, (r6++)
-c738 -- 036E                        bra   (r6++) 			# go back with A = 0000
+c8c5 -- 00FF -- 1592     		ld    r6, ext1 			# back up return address
+c8c6 -- 0100 -- 0830 0001		ld    a, 0x0001
+c8c8 -- 0102 -- 036E     		bra   (r6++) 			# and return with success code (A = 0001)
 
-c739 -- 0840 0060                   ld    st, 0x0060
-c73b -- 0820 0100                   ld    y, 0x0100 		# outer loop size
-c73d -- 08E0 0000                   ld    ext6, 0x0000
-c73f -- 08E0 0800                   ld    ext6, 0x0800
-c741 -- 000C                        ld    -, ext4 			# reading from ROM autoincrement
-c742 -- 08E0 8000                   ld    ext6, 0x8000
-c744 -- 08E0 081C                   ld    ext6, 0x081c
-c746 -- 00C0                        ld    ext4, - 			# writes to DRAM and autoincrement
-c747 -- 0830 03F8                   ld    a, 0x03f8 		# loop size - mostly all IRAM besides interrupt vectors
-c749 -- 08F0 0000                   ld    ext7, 0x0000
-c74b -- 001C                        ld    x, ext4
-c74c -- 00C1                        ld    ext4, x 			# copying ROM initial area to IRAM
-c74d -- 2800 0001                   sub   a, 0x0001
-c74f -- 4C50 C74B                   bra   nz, 0xc74b 		# loop back
+c8c9 -- 0103 -- 1C00     		ld    r4, 0x00 			# This restores the contents of RAM Bank B and returns an error
+c8ca -- 0104 -- 0810 0100		ld    x, 0x0100 		# loop size
+c8cc -- 0106 -- 08F0 0000		ld    ext7, 0x0000
+c8ce -- 0108 -- 0039     		ld    a, ext1 			# reading from EXT1
+c8cf -- 0109 -- 053C     		ld    (r4++), a 		# restoring RAM bank B from DRAM
+c8d0 -- 010A -- 0031     		ld    a, x
+c8d1 -- 010B -- 2800 0001		sub   a, 0x0001
+c8d3 -- 010D -- 0013     		ld    x, a
+c8d4 -- 010E -- 4C50 0108		bra   nz, 0x0108 		# loop back
+c8d6 -- 0110 -- 1592     		ld    r6, ext1 			# and copying return address
 
-c751 -- 1800                        ld    r0, 0x00
-c752 -- 0C00 0000                   ld    (r0), 0x0000
-c754 -- 0810 03F8                   ld    x, 0x03f8
-c756 -- 08E0 0000                   ld    ext6, 0x0000
-c758 -- 08E0 0800                   ld    ext6, 0x0800
-c75a -- 000C                        ld    -, ext4			# reading from ROM area with autoincrement
-c75b -- 003C                        ld    a, ext4			# read loop
-c75c -- EA00                        eor   a, ((r0)+!) 		# compares with data gotten directly from DSP
-c75d -- 4C50 C78C                   bra   nz, 0xc78c 		# jump to C78C if read error
-c75f -- 0031                        ld    a, x
-c760 -- 2800 0001                   sub   a, 0x0001
-c762 -- 0013                        ld    x, a
-c763 -- 4C50 C75B                   bra   nz, 0xc75b		# loop back to c75b
+c8d7 -- 0111 -- 0830 0002		ld    a, 0x0002
+c8d9 -- 0113 -- 036E     		bra   (r6++) 			# return with error
+```
 
-c765 -- 1800                        ld    r0, 0x00 			# IRAM copy routine
-c766 -- 0C00 C78F                   ld    (r0), 0xc78f 		# copying code from C78F
-c768 -- 08E0 8300                   ld    ext6, 0x8300
-c76a -- 08E0 081C                   ld    ext6, 0x081c
-c76c -- 00C0                        ld    ext4, - 			# writing to IRAM[300] with autoincrement
-c76d -- 08F0 0000                   ld    ext7, 0x0000
-c76f -- 0810 0080                   ld    x, 0x0080 		# loop size
-c771 -- 0A30                        ld    a, ((r0)+!) 		# loop: read from ROM
-c772 -- 00C3                        ld    ext4, a 			# copy to IRAM
-c773 -- 0031                        ld    a, x
-c774 -- 2800 0001                   sub   a, 0x0001 
-c776 -- 0013                        ld    x, a
-c777 -- 4C50 C771                   bra   nz, 0xc771 		# loop back to C771
+# Leftover stuff
 
-c779 -- 1800                        ld    r0, 0x00
-c77a -- 030A                        ld    -, (r6--)
-c77b -- 0D02 C77F                   ld    (r6), 0xc77f
-c77d -- 0860 0300                   bra   0x0300  			# execute code in IRAM[300] (the one we just copied) and go back to C77F when over
-c77f -- 6800 0000                   cmp   a, 0x0000
-c781 -- 4C50 C78C                   bra   nz, 0xc78c		# did we get a result of A = 0000? if not, go to C78C (error case)
+## Use of interrupts
 
-c783 -- 0032                        ld    a, y
-c784 -- 2800 0001                   sub   a, 0x0001
-c786 -- 0023                        ld    y, a
-c787 -- 4C50 C73D                   bra   nz, 0xc73d 		# outer loop (100 times)
-c789 -- 0830 0001                   ld    a, 0x0001
-c78b -- 036E                        bra   (r6++)			# if we got through here, go back with A = 0001 (success)
+There was clearly an attempt to test [interrupts](Interrupts) in the SVP side of these tests. During the initialization process, the default interrupt handlers set by the [Internal ROM](Internal-ROM) are rewritten as follows:
 
-c78c -- 0830 0002                   ld    a, 0x0002
-c78e -- 036E                        bra   (r6++)			# go back to wherever we came from if there was an error in reads from ROM, A = 0002 seems to mean error
+```
+c21b -- 08E0 83FA		ld    ext6, 0x83fa
+c21d -- 08E0 081C		ld    ext6, 0x081c 			# rewriting interrupt vectors
+c21f -- 00C0     		ld    ext4, -
+c220 -- 0830 0860		ld    a, 0x0860 			# A will be "bra always, ..."
+c222 -- 00C3     		ld    ext4, a
+c223 -- 08C0 C8F6		ld    ext4, 0xc8f6			# IE0 = bra always, 0xC8F6
+c225 -- 00C3     		ld    ext4, a
+c226 -- 08C0 C906		ld    ext4, 0xc906 			# IE1 = bra always, 0xC906
+c228 -- 00C3     		ld    ext4, a
+c229 -- 08C0 C912		ld    ext4, 0xc912			# IE2 = bra always, 0xC912
+c22b -- 0830 0000		ld    a, 0x0000				# these next values that are cleared are counters for interrupt executions
+c22d -- 0FF8     		ld    B[0xf8], a 			# INT0 counter
+c22e -- 0FF9     		ld    B[0xf9], a 			# INT1 counter
+c22f -- 0FFA     		ld    B[0xfa], a 			# INT2 counter
+c230 -- 0FFB     		ld    B[0xfb], a 			# seemingly unused
+```
 
-c78f -- 08E0 0000                   ld    ext6, 0x0000 		# code to be copied to IRAM[300] by routine in C765
-c791 -- 08E0 0800                   ld    ext6, 0x0800
-c793 -- 000C                        ld    -, ext4
-c794 -- 08E0 8000                   ld    ext6, 0x8000
-c796 -- 08E0 081C                   ld    ext6, 0x081c
-c798 -- 00C0                        ld    ext4, - 			# copying ROM area[0000] to IRAM[0000]
-c799 -- 0830 0300                   ld    a, 0x0300			# 300 words
-c79b -- 08F0 0000                   ld    ext7, 0x0000
-c79d -- 001C                        ld    x, ext4
-c79e -- 00C1                        ld    ext4, x
-c79f -- 2800 0001                   sub   a, 0x0001
-c7a1 -- 4C50 030E                   bra   nz, 0x030e 		# loop back
+As you can notice, there are interrupt handlers in C8F6 (for INT0), C906 (INT1 - HBLANK) and C912 (INT2 - possibly M68000 clock). For the former two, simpler test code is used:
 
-c7a3 -- 1800                        ld    r0, 0x00 			# this is checking the previous write to IRAM
-c7a4 -- 0C00 0000                   ld    (r0), 0x0000
-c7a6 -- 0810 0300                   ld    x, 0x0300 		# loop size
-c7a8 -- 08E0 0000                   ld    ext6, 0x0000
-c7aa -- 08E0 0800                   ld    ext6, 0x0800
-c7ac -- 000C                        ld    -, ext4
-c7ad -- 003C                        ld    a, ext4 			# reads from ROM area
-c7ae -- EA00                        eor   a, ((r0)+!)
-c7af -- 4C50 032C                   bra   nz, 0x032c 		# if error, jump to 032C
-c7b1 -- 0031                        ld    a, x
-c7b2 -- 2800 0001                   sub   a, 0x0001
-c7b4 -- 0013                        ld    x, a
-c7b5 -- 4C50 031E                   bra   nz, 0x031e		# loop back
+```
+c8f6 -- 030A       		ld    -, (r6--) 		
+c8f7 -- 0542       		ld    (r6), st 			
+c8f8 -- 030A       		ld    -, (r6--)
+c8f9 -- 0532       		ld    (r6), a 			# backup ST/A
+c8fa -- 07F8       		ld    a, B[0xf8]
+c8fb -- 8800 0001  		add   a, 0x0001
+c8fd -- 0FF8       		ld    B[0xf8], a 		# increment counter for interrupt runs for INT0
+c8fe -- 0830 0000  		ld    a, 0x0000
+c900 -- 0FF9       		ld    B[0xf9], a 		# clear counters for INT1 and INT2
+c901 -- 0FFA       		ld    B[0xfa], a 		
+c902 -- 033E       		ld    a, (r6++)
+c903 -- 034E       		ld    st, (r6++)		# restore A and ST
+c904 -- 9405       		setie
+c905 -- 0065       		ret 					# set interrupts back on, and return
+```
 
-c7b7 -- 0830 0000                   ld    a, 0x0000
-c7b9 -- 036E                        bra   (r6++)			# go back to wherever we were called with A = 0000 (not bad?)
-c7ba -- 036E                        bra   (r6++)			# another jump meant to be used with a different value for A?
+```
+c906 -- 030A      		ld    -, (r6--) 		# INT1 handler (HBLANK in final VR cartridge)
+c907 -- 0542      		ld    (r6), st
+c908 -- 030A      		ld    -, (r6--)
+c909 -- 0532      		ld    (r6), a 			# backup ST and A
+c90a -- 07F9      		ld    a, B[0xf9]
+c90b -- 8800 0001 		add   a, 0x0001
+c90d -- 0FF9      		ld    B[0xf9], a 		# increment counter for interrupt runs for INT1
+c90e -- 033E      		ld    a, (r6++)
+c90f -- 034E      		ld    st, (r6++)
+c910 -- 9405      		setie
+c911 -- 0065      		ret 					# set interrupts back on, and return
+```
 
-c7bb -- 0830 FFFF                   ld    a, 0xffff
-c7bd -- 036E                        bra   (r6++) 			
-c7be -- 036E                        bra   (r6++)			# same thing
+There are some counters involved (I guess these were checked in the missing test code). But for INT2 the interrupt handler is a bit more convoluted:
 
-c7bf -- 0830 C7C3                   ld    a, 0xc7c3
-c7c1 -- 0860 C8DA                   bra   0xc8da 			# jump to IRAM write routine, with params:
-c7c3 -- C7C6 												# origin = C7C6
-c7c4 -- 0114												# jump to 114 when finished
-c7c5 -- 0000
-
-c7c6 -- 030A                        ld    -, (r6--)
-c7c7 -- 0512                        ld    (r6), x
-c7c8 -- 030A                        ld    -, (r6--)
-c7c9 -- 0522                        ld    (r6), y
-c7ca -- 030A                        ld    -, (r6--)
-c7cb -- 0542                        ld    (r6), st 			# backup ST, Y and X
-c7cc -- 0840 0060                   ld    st, 0x0060
-c7ce -- 0810 000A                   ld    x, 0x000a 		# loop size?
-c7d0 -- 030A                        ld    -, (r6--)
-c7d1 -- 0512                        ld    (r6), x
-c7d2 -- 030A                        ld    -, (r6--)
-c7d3 -- 0D02 0011                   ld    (r6), 0x0011 		# again writing A and 0x0001 to r6 previous positions
-c7d5 -- 0860 0028                   bra   0x0028 			# jump to IRAM[28]
-c7d7 -- E800 0001                   eor   a, 0x0001
-c7d9 -- 4C50 0021                   bra   nz, 0x0021 		# did we get a return value of 0001 (success)? if not, jump to IRAM[0021]
-c7db -- 033E                        ld    a, (r6++)
-c7dc -- 2800 0001                   sub   a, 0x0001
-c7de -- 0013                        ld    x, a
-c7df -- 4C50 000A                   bra   nz, 0x000a 		# loop back
-c7e1 -- 034E                        ld    st, (r6++)
-c7e2 -- 032E                        ld    y, (r6++)
-c7e3 -- 031E                        ld    x, (r6++)
-c7e4 -- 0830 0001                   ld    a, 0x0001
-c7e6 -- 036E                        bra   (r6++) 			# restore X, Y, ST, set A to success code 0001 and go back
-
-c7e7 -- 031E                        ld    x, (r6++)
-c7e8 -- 034E                        ld    st, (r6++)
-c7e9 -- 032E                        ld    y, (r6++)
-c7ea -- 031E                        ld    x, (r6++)
-c7eb -- 0830 0002                   ld    a, 0x0002
-c7ed -- 036E                        bra   (r6++) 			# failure case, return back with A = 0002 and setting back X, Y and ST
-
-c7ee -- 1800                        ld    r0, 0x00 			# Checking reads from ROM in SVP area
-c7ef -- 1910                        ld    r1, 0x10
-c7f0 -- 1A20                        ld    r2, 0x20
-c7f1 -- 1C00                        ld    r4, 0x00
-c7f2 -- 1D10                        ld    r5, 0x10
-c7f3 -- 0C00 0400                   ld    (r0), 0x0400
-c7f5 -- 0C01 0400                   ld    (r1), 0x0400
-c7f7 -- 0C02 0400                   ld    (r2), 0x0400
-c7f9 -- 0D00 0400                   ld    (r4), 0x0400
-c7fb -- 0D01 0400                   ld    (r5), 0x0400 		# we're going to be checking stuff 4 times
-c7fd -- 08E0 0400                   ld    ext6, 0x0400
-c7ff -- 08E0 0800                   ld    ext6, 0x0800
-c801 -- 0009                        ld    -, ext1 			# reading from SVP area of the ROM with autoincrement through EXT1
-c802 -- 0810 F7FF                   ld    x, 0xf7ff 		# loop size
-c804 -- 08F0 0000                   ld    ext7, 0x0000
-c806 -- 0029                        ld    y, ext1
-c807 -- 0032                        ld    a, y
-c808 -- EA00                        eor   a, ((r0)+!) 		# check ROM data
-c809 -- 4C50 0111                   bra   nz, 0x0111 		# if bad, go to 0x0111
-c80b -- 0032                        ld    a, y
-c80c -- EA01                        eor   a, ((r1)+!) 		# again
-c80d -- 4C50 0111                   bra   nz, 0x0111
-c80f -- 0032                        ld    a, y
-c810 -- EA02                        eor   a, ((r2)+!) 		# again
-c811 -- 4C50 0111                   bra   nz, 0x0111
-c813 -- 0032                        ld    a, y
-c814 -- EB00                        eor   a, ((r4)+!) 		# again 
-c815 -- 4C50 0111                   bra   nz, 0x0111
-c817 -- 0032                        ld    a, y
-c818 -- EB01                        eor   a, ((r5)+!) 		# and another one
-c819 -- 4C50 0111                   bra   nz, 0x0111
-c81b -- 0031                        ld    a, x
-c81c -- 2800 0001                   sub   a, 0x0001
-c81e -- 0013                        ld    x, a
-c81f -- 4C50 0040                   bra   nz, 0x0040 		# loop back
-
-c821 -- 1800                        ld    r0, 0x00
-c822 -- 1332                        ld    a, r6
-c823 -- 0430                        ld    (r0), a
-c824 -- 1E20                        ld    r6, 0x20 			# backup r6 (return address probably) and point to 0x20
-c825 -- 0D02 0400                   ld    (r6), 0x0400
-c827 -- 08E0 0400                   ld    ext6, 0x0400
-c829 -- 08E0 0800                   ld    ext6, 0x0800
-c82b -- 0009                        ld    -, ext1 			# reading from SVP area in the ROM
-c82c -- 0810 F7FF                   ld    x, 0xf7ff 		# loop size
-c82e -- 08F0 0000                   ld    ext7, 0x0000
-c830 -- 0039                        ld    a, ext1
-c831 -- EB02                        eor   a, ((r6)+!)
-c832 -- 4D50 0072                   bra   z, 0x0072 		# check, if correct data jump to 0072
-c834 -- 0230                        ld    a, (r0)			
-c835 -- 1532                        ld    r6, a
-c836 -- 4C00 0111                   bra   0x0111 			# error case, back up r6 and go back to 0x0111
-c838 -- 0031                        ld    a, x
-c839 -- 2800 0001                   sub   a, 0x0001
-c83b -- 0013                        ld    x, a
-c83c -- 4C50 006A                   bra   nz, 0x006a 		# loop back!
-c83e -- 0230                        ld    a, (r0)
-c83f -- 1532                        ld    r6, a 			# back up r6
-
-c840 -- 08E0 8000                   ld    ext6, 0x8000
-c842 -- 08E0 0818                   ld    ext6, 0x0818
-c844 -- 0090                        ld    ext1, -
-c845 -- 08E0 8000                   ld    ext6, 0x8000
-c847 -- 08E0 0818                   ld    ext6, 0x0818
-c849 -- 0009                        ld    -, ext1 			# I didn't expect this, reading data from DRAM and writing it in the same place?
-c84a -- 1C00                        ld    r4, 0x00
-c84b -- 0810 0100                   ld    x, 0x0100 		# loop size
-c84d -- 08F0 0000                   ld    ext7, 0x0000
-c84f -- 033C                        ld    a, (r4++)			# caller puts stuff in r4 to check
-c850 -- 0093                        ld    ext1, a
-c851 -- 0031                        ld    a, x
-c852 -- 2800 0001                   sub   a, 0x0001
-c854 -- 0013                        ld    x, a
-c855 -- 4C50 0089                   bra   nz, 0x0089 		# loop back
-
-															# this part checks writes to internal DSP RAM from ROM (through PM)
-c857 -- 1392                        ld    ext1, r6 			# write r6 address in DRAM
-c858 -- 08E0 0000                   ld    ext6, 0x0000
-c85a -- 08E0 0800                   ld    ext6, 0x0800
-c85c -- 0008                        ld    -, ext0 			# reading ROM through EXT0 in autoincrement 
-c85d -- 1800                        ld    r0, 0x00
-c85e -- 1C00                        ld    r4, 0x00
-c85f -- 0810 0100                   ld    x, 0x0100 		# loop size, checking stuff twice
-c861 -- 08F0 0000                   ld    ext7, 0x0000
-c863 -- 0038                        ld    a, ext0
-c864 -- 0434                        ld    (r0+!), a
-c865 -- 0534                        ld    (r4+!), a 		# reads from ROM through DSP, first 100 positions
-c866 -- 0031                        ld    a, x
-c867 -- 2800 0001                   sub   a, 0x0001
-c869 -- 0013                        ld    x, a
-c86a -- 4C50 009D                   bra   nz, 0x009d 		# loop back
-c86c -- 0810 0100                   ld    x, 0x0100
-c86e -- 0234                        ld    a, (r0+!)
-c86f -- E304                        eor   a, (r4+!)
-c870 -- 4C50 0103                   bra   nz, 0x0103 		# checking writes to RAM banks, if it fails jump to IRAM[103]
-c872 -- 0031                        ld    a, x
-c873 -- 2800 0001                   sub   a, 0x0001
-c875 -- 0013                        ld    x, a
-c876 -- 4C50 00A8                   bra   nz, 0x00a8 		# loop back to IRAM[a8]
-
-c878 -- 08E0 1000                   ld    ext6, 0x1000
-c87a -- 08E0 0800                   ld    ext6, 0x0800
-c87c -- 0008                        ld    -, ext0 			# reading from ROM[1000] and autoincrement
-c87d -- 1900                        ld    r1, 0x00
-c87e -- 1D00                        ld    r5, 0x00
-c87f -- 0810 0100                   ld    x, 0x0100 		# loop size
-c881 -- 08F0 0000                   ld    ext7, 0x0000
-c883 -- 0038                        ld    a, ext0
-c884 -- 0435                        ld    (r1+!), a
-c885 -- 0535                        ld    (r5+!), a 		# writing ROM data to both RAM banks
-c886 -- 0031                        ld    a, x
-c887 -- 2800 0001                   sub   a, 0x0001
-c889 -- 0013                        ld    x, a
-c88a -- 4C50 00BD                   bra   nz, 0x00bd 		# loop back to IRAM[0BD]
-
-c88c -- 0810 0100                   ld    x, 0x0100			# loop size
-c88e -- 0235                        ld    a, (r1+!)
-c88f -- E305                        eor   a, (r5+!)
-c890 -- 4C50 0103                   bra   nz, 0x0103 		# checking data we just wrote, if bad go to IRAM[103]
-c892 -- 0031                        ld    a, x
-c893 -- 2800 0001                   sub   a, 0x0001
-c895 -- 0013                        ld    x, a
-c896 -- 4C50 00C8                   bra   nz, 0x00c8 		# loop back
-
-c898 -- 08E0 2000                   ld    ext6, 0x2000 		# same routine but copying from ROM[2000]
-c89a -- 08E0 0800                   ld    ext6, 0x0800
-c89c -- 0008                        ld    -, ext0
-c89d -- 1A00                        ld    r2, 0x00
-c89e -- 1E00                        ld    r6, 0x00
-c89f -- 0810 0100                   ld    x, 0x0100 		# loop size
-c8a1 -- 08F0 0000                   ld    ext7, 0x0000
-c8a3 -- 0038                        ld    a, ext0
-c8a4 -- 0436                        ld    (r2+!), a
-c8a5 -- 0536                        ld    (r6+!), a
-c8a6 -- 0031                        ld    a, x
-c8a7 -- 2800 0001                   sub   a, 0x0001
-c8a9 -- 0013                        ld    x, a
-c8aa -- 4C50 00DD                   bra   nz, 0x00dd 		# loop back
-c8ac -- 0810 0100                   ld    x, 0x0100
-c8ae -- 0236                        ld    a, (r2+!)
-c8af -- E306                        eor   a, (r6+!)
-c8b0 -- 4C50 0103                   bra   nz, 0x0103 		# checking data we just wrote, jump to IRAM[103] for errors
-
-c8b2 -- 0031                        ld    a, x 				# this seems as part of another loop routine?
-c8b3 -- 2800 0001                   sub   a, 0x0001
-c8b5 -- 0013                        ld    x, a
-c8b6 -- 4C50 00E8                   bra   nz, 0x00e8 		# loop back
-
-c8b8 -- 1C00                        ld    r4, 0x00 			# this seems as part of another loop routine
-c8b9 -- 0810 0100                   ld    x, 0x0100			# loop size
-c8bb -- 08F0 0000                   ld    ext7, 0x0000
-c8bd -- 0039                        ld    a, ext1
-c8be -- 053C                        ld    (r4++), a 		# copying to RAM bank B from wherever we configured this thing
-c8bf -- 0031                        ld    a, x
-c8c0 -- 2800 0001                   sub   a, 0x0001
-c8c2 -- 0013                        ld    x, a
-c8c3 -- 4C50 00F7                   bra   nz, 0x00f7 		# loop back to IRAM[F7]
-c8c5 -- 1592                        ld    r6, ext1 			# after data copy, there seems to be a return address (there was a copy of r6 into one of these PMs before)
-c8c6 -- 0830 0001                   ld    a, 0x0001
-c8c8 -- 036E                        bra   (r6++) 			# success code (A=0001) and go back to whoever called us
-
-c8c9 -- 1C00                        ld    r4, 0x00 			# another half-routine
-c8ca -- 0810 0100                   ld    x, 0x0100 		# loop size
-c8cc -- 08F0 0000                   ld    ext7, 0x0000
-c8ce -- 0039                        ld    a, ext1 			# reading from EXT1
-c8cf -- 053C                        ld    (r4++), a 		# copying it to RAM bank B
-c8d0 -- 0031                        ld    a, x
-c8d1 -- 2800 0001                   sub   a, 0x0001
-c8d3 -- 0013                        ld    x, a
-c8d4 -- 4C50 0108                   bra   nz, 0x0108 		# loop back
-c8d6 -- 1592                        ld    r6, ext1 			# and copying return address
-c8d7 -- 0830 0002                   ld    a, 0x0002
-c8d9 -- 036E                        bra   (r6++) 			# going back with return code A = 0002 (wasn't this an error?)
-								
-															# IRAM copy routine - user places an initial ROM pointer in A. In that area there are three values:
-															# the origin of the routine in ROM, the destination in IRAM, and a word 0000
-c8da -- 1800                        ld    r0, 0x00 			
-c8db -- 0430                        ld    (r0), a 			# caller should place into A the ROM address to read from
-c8dc -- 08E0 8000                   ld    ext6, 0x8000
-c8de -- 08E0 081C                   ld    ext6, 0x081c
-c8e0 -- 00C0                        ld    ext4, - 			# Writing to IRAM with autoincrement
-c8e1 -- 08F0 0000                   ld    ext7, 0x0000
-c8e3 -- 0810 01FF                   ld    x, 0x01ff 		# loop size
-c8e5 -- 0A30                        ld    a, ((r0)+!) 		
-c8e6 -- 0023                        ld    y, a 				# read address to copy from ROM into Y
-c8e7 -- 0A30                        ld    a, ((r0)+!)
-c8e8 -- 0013                        ld    x, a
-c8e9 -- 0A30                        ld    a, ((r0)+!) 		# write jump address to Y
-c8ea -- 0420                        ld    (r0), y 			# writing ROM origin into RAM bank
-c8eb -- 0023                        ld    y, a 				# 
-c8ec -- 0A30                        ld    a, ((r0)+!) 		# reading from PRAM area
-c8ed -- 00C3                        ld    ext4, a 			# into EXT4
-c8ee -- 0031                        ld    a, x
-c8ef -- 2800 0001                   sub   a, 0x0001
-c8f1 -- 0013                        ld    x, a
-c8f2 -- 4C50 C8EC                   bra   nz, 0xc8ec 		# loop back
-c8f4 -- 1800                        ld    r0, 0x00
-c8f5 -- 0062                        bra   y  				# jump to address (specified in the second word of parameters)
-
-c8f6 -- 030A                        ld    -, (r6--) 		# INT0 handler
-c8f7 -- 0542                        ld    (r6), st 			# backup ST
-c8f8 -- 030A                        ld    -, (r6--)
-c8f9 -- 0532                        ld    (r6), a 			# and A
-c8fa -- 07F8                        ld    a, B[0xf8]
-c8fb -- 8800 0001                   add   a, 0x0001
-c8fd -- 0FF8                        ld    B[0xf8], a 		# counter for interrupt runs for INT0
-c8fe -- 0830 0000                   ld    a, 0x0000
-c900 -- 0FF9                        ld    B[0xf9], a
-c901 -- 0FFA                        ld    B[0xfa], a 		# clear next values
-c902 -- 033E                        ld    a, (r6++)
-c903 -- 034E                        ld    st, (r6++)		# restore A and ST
-c904 -- 9405                        setie
-c905 -- 0065                        ret 					# set interrupts back on, and return
-
-c906 -- 030A                        ld    -, (r6--) 		# INT1 handler (HBLANK in final VR cartridge)
-c907 -- 0542                        ld    (r6), st
-c908 -- 030A                        ld    -, (r6--)
-c909 -- 0532                        ld    (r6), a 			# backup ST and A
-c90a -- 07F9                        ld    a, B[0xf9]
-c90b -- 8800 0001                   add   a, 0x0001
-c90d -- 0FF9                        ld    B[0xf9], a 		# counter for interrupt runs for INT1
-c90e -- 033E                        ld    a, (r6++)
-c90f -- 034E                        ld    st, (r6++)
-c910 -- 9405                        setie
-c911 -- 0065                        ret 					# set interrupts back on, and return
-
-c912 -- 030A                        ld    -, (r6--) 		# INT2 handler (possibly CLK signal in final VR cartridge)
+```
+c912 -- 030A                        ld    -, (r6--)
 c913 -- 0542                        ld    (r6), st
 c914 -- 030A                        ld    -, (r6--)
 c915 -- 0532                        ld    (r6), a 			# backup A and ST
-c916 -- 07CF                        ld    a, B[0xcf] 		# what values are we checking here?
-c917 -- 6800 00FF                   cmp   a, 0x00ff
-c919 -- 4D50 C933                   bra   z, 0xc933 		# if 00FF, go to C933
+c916 -- 07CF                        ld    a, B[0xcf] 		# The next checks the contents of a variable that isn't used in the current ROM contents
+c917 -- 6800 00FF                   cmp   a, 0x00ff 		# it was probably filled by missing test code.
+c919 -- 4D50 C933                   bra   z, 0xc933 		# if 00FF, go to C933 - each of these lead to subtle changes in the code - updating EXT1
 c91b -- 6800 FF00                   cmp   a, 0xff00
-c91d -- 4D50 C929                   bra   z, 0xc929 		# if FF00, go to C929
+c91d -- 4D50 C929                   bra   z, 0xc929 		# if FF00, go to C929 - updating EXT0
 c91f -- 6800 F00F                   cmp   a, 0xf00f
-c921 -- 4D50 C93D                   bra   z, 0xc93d 		# if F00F, go to C93D
+c921 -- 4D50 C93D                   bra   z, 0xc93d 		# if F00F, go to C93D - updating EXT0 and EXT1
 c923 -- 07FA                        ld    a, B[0xfa]
 c924 -- 8800 0001                   add   a, 0x0001
-c926 -- 0FFA                        ld    B[0xfa], a 		# counter for INT2 runs?
-c927 -- 4C00 C947                   bra   0xc947 			# go to C947 if we didn't get any of these values
+c926 -- 0FFA                        ld    B[0xfa], a 		# increment counter for INT2 runs
+
+c927 -- 4C00 C947                   bra   0xc947 			# end interrupt handling code if we didn't get any of those values
+
 c929 -- 0840 0020                   ld    st, 0x0020
 c92b -- 0038                        ld    a, ext0
-c92c -- 0083                        ld    ext0, a 			# auto-write to EXT0? (with ST=0020 it should behave as PM)
+c92c -- 0083                        ld    ext0, a 			# data copy through EXT0 (with ST=0020 it should behave as PM)
 c92d -- 07CE                        ld    a, B[0xce] 		# another counter for INT2?
 c92e -- 2800 0001                   sub   a, 0x0001
 c930 -- 0FCE                        ld    B[0xce], a
-c931 -- 4C00 C947                   bra   0xc947 			# jump to C947
+c931 -- 4C00 C947                   bra   0xc947 			# Return
 
 c933 -- 0840 0020                   ld    st, 0x0020
 c935 -- 0039                        ld    a, ext1
@@ -1597,66 +1512,45 @@ c936 -- 0093                        ld    ext1, a 			# auto-writes to EXT1?
 c937 -- 07CE                        ld    a, B[0xce]
 c938 -- 2800 0001                   sub   a, 0x0001 		# another counter decrement
 c93a -- 0FCE                        ld    B[0xce], a
-c93b -- 4C00 C947                   bra   0xc947 			# jump to C947
+c93b -- 4C00 C947                   bra   0xc947 			# Return
 
 c93d -- 0840 0020                   ld    st, 0x0020
 c93f -- 0038                        ld    a, ext0
-c940 -- 0083                        ld    ext0, a 			# self-write in EXT0
+c940 -- 0083                        ld    ext0, a 			# data copy through EXT0
 c941 -- 0039                        ld    a, ext1
-c942 -- 0093                        ld    ext1, a 			# self-write in EXT1
+c942 -- 0093                        ld    ext1, a 			# data copy through EXT1
 c943 -- 07CE                        ld    a, B[0xce]
 c944 -- 2800 0001                   sub   a, 0x0001
 c946 -- 0FCE                        ld    B[0xce], a 		# another counter decrement
+
 c947 -- 033E                        ld    a, (r6++)
 c948 -- 034E                        ld    st, (r6++)		# bring back A and ST
 c949 -- 9405                        setie
 c94a -- 0065                        ret 					# set interrupts back on, and return
-
-c94b -- 0FFF                        ld    B[0xff], a 		# store A in RAM Bank B[FF]
-c94c -- 0034                        ld    a, st
-c94d -- 0FFE                        ld    B[0xfe], a 		# and ST in RAM Bank B[FE]
-c94e -- 9003                        shl   a
-c94f -- 9003                        shl   a
-c950 -- 9003                        shl   a
-c951 -- 9003                        shl   a
-c952 -- 9003                        shl   a
-c953 -- 9003                        shl   a
-c954 -- 9003                        shl   a
-c955 -- 9003                        shl   a
-c956 -- 0FFD                        ld    B[0xfd], a 		# ST shifted left one whole byte into FD
-c957 -- 9003                        shl   a
-c958 -- 9003                        shl   a
-c959 -- 9003                        shl   a
-c95a -- 9003                        shl   a
-c95b -- 9003                        shl   a
-c95c -- 9003                        shl   a
-c95d -- 9003                        shl   a
-c95e -- 9003                        shl   a
-c95f -- 0FFC                        ld    B[0xfc], a 		# and shifted one whole byte again into FC :shrugs:
-c960 -- 0000                        nop
-c961 -- 0000                        nop
-c962 -- 0860 C962                   bra   0xc962 			# infinite loop
-
-c964 -- 07FC                        ld    a, B[0xfc] 		# rotates values from ST above back right (doesn't make much sense to me, values should be totally discarded already :shrug")
-c965 -- 9002                        shr   a
-c966 -- 9002                        shr   a
-c967 -- 9002                        shr   a
-c968 -- 9002                        shr   a
-c969 -- 9002                        shr   a
-c96a -- 9002                        shr   a
-c96b -- 9002                        shr   a
-c96c -- 9002                        shr   a
-c96d -- 07FD                        ld    a, B[0xfd] 		# rotating back one byte from ST register above
-c96e -- 9002                        shr   a
-c96f -- 9002                        shr   a
-c970 -- 9002                        shr   a
-c971 -- 9002                        shr   a
-c972 -- 9002                        shr   a
-c973 -- 9002                        shr   a
-c974 -- 9002                        shr   a
-c975 -- 9002                        shr   a
-c976 -- 07FE                        ld    a, B[0xfe] 		
-c977 -- 0043                        ld    st, a 			# bring back ST
-c978 -- 07FF                        ld    a, B[0xff] 		# bring back A
-c979 -- 036E                        bra   (r6++) 			# return to caller
 ```
+
+Besides the use of some counters and stuff, the interrupt handler is using the external registers EXT0 and EXT1 to copy data in memory. ST5 is set (intended to use EXT0 and EXT1 as PMs), but without programming them through EXT6 (my guess is that these are counting with missing test code to do it before activating interrupts). The expected programming probably involved setting different addresses for reads and writes to copy data from those (probably to be checked later by the test routine in charge of this).
+
+In the Mega Drive side there's a small routine that writes 0, 1 and 0 sequentially to external mapped register in address A15008. The purpose if this is unknown, but it's been suggested that this might be causing an interrupt (or activating them from outside the code). I can confirm that:
+
+- Interrupts are not enabled by this.
+- INT0 isn't triggered by this (INT1 and INT2 are wired to timing signals).
+
+In any case, I'm convinced that INT0 can be triggered from the Mega Drive somehow. Will keep researching on this.
+
+## Game pad code in MD test code
+
+During the test code initialization process in the Mega Drive side, right after DRAM is cleaned, control pads are seemingly initialized too:
+
+```
+		         move.b  #$40,($A10003).l
+0001B0FE                 move.b  #$40,($A10009).l
+0001B106                 move.b  #$40,($A10005).l
+0001B10E                 move.b  #$40,($A1000B).l
+```
+
+It seems funny to me as game pads in the final retail version must be initialized at this point (as these tests are triggered by using a control pad combination during boot-up). This makes me think that originally these tests were run in a standalone ROM that booted up directly from here, and game pad was required for some of these tests (and later removed).
+
+## Skippable tests
+
+As mentioned in the section for Test 2, the handshake communication scheme between Mega Drive-SVP to run the shared tests allow for the MD side to stop running the tests in some conditions (MD side can send "GO" to the SVP after the first handshake, in that situation all tests are stopped in the SVP side and it enters an infinite loop). The string "SKIP" can also be found in the ROM. These aren't used in the final retail version, so I wonder if this was combined with the use of game pads to be able to skip longer tests during the game development.
