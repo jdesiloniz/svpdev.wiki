@@ -1,6 +1,4 @@
-Different bits and pieces about the Virtua Racing cart/SVP chip hardware information.
-
-## SVP chip pinout
+## IC 1 - SVP
 
 This information is based on following the different traces in the chip from a "clean" board (a cart with all components removed).
 
@@ -190,7 +188,52 @@ PLL pins on the middle of this side are still unknown how they work. The result 
 
 Note: Half of the RAM chip's data and address lines (I/O 1-8, addr 0-7) are connected in pairs to the same pins in SVP, probably as a pin/trace space saving method.
 
-# Other ICs in the board:
+## IC2 / Fast ROM chip (27C322-compatible)
+
+| SVP Pin | Description         | I/O    | Connected to | Target pin    |
+|---------|---------------------|--------|--------------|---------------|
+| 1       | ROM addr 18         | Input  | IC1/SVP      |               |
+| 2       | ROM addr 17         | Input  | IC1/SVP      |               |
+| 3       | ROM addr 7          | Input  | IC1/SVP      |               |
+| 4       | ROM addr 6          | Input  | IC1/SVP      |               |
+| 5       | ROM addr 5          | Input  | IC1/SVP      |               |
+| 6       | ROM addr 4          | Input  | IC1/SVP      |               |
+| 7       | ROM addr 3          | Input  | IC1/SVP      |               |
+| 8       | ROM addr 2          | Input  | IC1/SVP      |               |
+| 9       | ROM addr 1          | Input  | IC1/SVP      |               |
+| 10      | ROM addr 0          | Input  | IC1/SVP      |               |
+| 11      | CE#                 | Input  | IC1/SVP      |               |
+| 12      | GND                 | Input  |              |               |
+| 13      | OE#                 | Input  | IC1/SVP      |               |
+| 14      | ROM data 0          | I/O    | IC1/SVP      |               |
+| 15      | ROM data 8          | I/O    | IC1/SVP      |               |
+| 16      | ROM data 1          | I/O    | IC1/SVP      |               |
+| 17      | ROM data 9          | I/O    | IC1/SVP      |               |
+| 18      | ROM data 2          | I/O    | IC1/SVP      |               |
+| 19      | ROM data 10         | I/O    | IC1/SVP      |               |
+| 20      | ROM data 3          | I/O    | IC1/SVP      |               |
+| 21      | ROM data 11         | I/O    | IC1/SVP      |               |
+| 22      | 5V                  | Input  |              |               |
+| 23      | CART data 4         | I/O    | IC1/SVP      |               |
+| 24      | CART data 12        | I/O    | IC1/SVP      |               |
+| 25      | CART data 5         | I/O    | IC1/SVP      |               |
+| 26      | CART data 13        | I/O    | IC1/SVP      |               |
+| 27      | CART data 6         | I/O    | IC1/SVP      |               |
+| 28      | CART data 14        | I/O    | IC1/SVP      |               |
+| 29      | CART data 7         | I/O    | IC1/SVP      |               |
+| 30      | CART data 15        | I/O    | IC1/SVP      |               |
+| 31      | GND                 | Input  |              |               |
+| 32      | ROM addr 20         | Input  | IC1/SVP      |               |
+| 33      | ROM addr 16         | Input  | IC1/SVP      |               |
+| 34      | ROM addr 15         | Input  | IC1/SVP      |               |
+| 35      | ROM addr 14         | Input  | IC1/SVP      |               |
+| 36      | ROM addr 13         | Input  | IC1/SVP      |               |
+| 37      | ROM addr 12         | Input  | IC1/SVP      |               |
+| 38      | ROM addr 11         | Input  | IC1/SVP      |               |
+| 39      | ROM addr 10         | Input  | IC1/SVP      |               |
+| 40      | ROM addr 9          | Input  | IC1/SVP      |               |
+| 41      | ROM addr 8          | Input  | IC1/SVP      |               |
+| 42      | ROM addr 19         | Input  | IC1/SVP      |               |
 
 ## IC4/HCT04 
 
