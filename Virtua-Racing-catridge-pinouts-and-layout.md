@@ -52,12 +52,12 @@ This information is based on following the different traces in the chip from a "
 | SVP Pin | Description         | I/O    | Connected to | Target pin    |
 |---------|---------------------|--------|--------------|---------------|
 | 41      | VRES                | Input  | Cart port    | B27           |
-| 42      | CART LWR            | Input  | Cart port    | B28           |
-| 43      | CART data 4         | Input  | Cart port    | A28           |
-| 44      | CART MWR            | Input  | Cart port    | B29           |
+| 42      | CART data 4         | Input  | Cart port    | A28           |
+| 43      | CART LWR            | Input  | Cart port    | B28           |
+| 44      | CART data 3         | Input  | Cart port    | A29           |
 | 45      | 5V                  | Input  | C4           |               |
 | 46      | GND                 | Input  | C4           |               |
-| 47      | CART M3             | Output | Cart port    | B30           |
+| 47      | CART data 11        | Output | Cart port    | A30           |
 | 48      | ROM addr 18         | Output | IC2 / ROM    | 2             |
 | 49      | ROM addr 19         | Output | IC2 / ROM    | 43            |
 | 50      | ROM addr 17         | Output | IC2 / ROM    | 3             |
