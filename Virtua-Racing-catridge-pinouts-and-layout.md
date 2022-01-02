@@ -176,15 +176,15 @@ PLL pins on the middle of this side are still unknown how they work. The result 
 | 149     | Not connected       | N/A    |              |               |
 | 150     | Not connected       | N/A    |              |               |
 | 151     | 5V                  | Input  | C19          |               |
-| 152     | CART data 11        | I/O    | Cart port    | A30           |
-| 153     | CART addr 4         | Input  | Cart port    | B4            |
-| 154     | CART data 3         | I/O    | Cart port    | A29           |
+| 152     | CART addr 8         | I/O    | Cart port    | A3            |
+| 153     | CART addr 9         | Input  | Cart port    | B4            |
+| 154     | CART addr 11        | I/O    | Cart port    | A4            |
 | 155     | CART addr 10        | Input  | Cart port    | B5            |
-| 156     | CART data 4         | I/O    | Cart port    | A28           |
+| 156     | CART addr 7         | I/O    | Cart port    | A5            |
 | 157     | CART addr 18        | Input  | Cart port    | B6            |
-| 158     | CART data 10        | I/O    | Cart port    | A27           |
+| 158     | CART addr 12        | I/O    | Cart port    | A6            |
 | 159     | CART addr 19        | Input  | Cart port    | B7            |
-| 160     | CART data 2         | I/O    | Cart port    | A26           |
+| 160     | CART addr 6         | I/O    | Cart port    | A7            |
 
 Note: Half of the RAM chip's data and address lines (I/O 1-8, addr 0-7) are connected in pairs to the same pins in SVP, probably as a pin/trace space saving method.
 
