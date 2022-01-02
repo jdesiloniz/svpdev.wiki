@@ -190,7 +190,7 @@ Note: Half of the RAM chip's data and address lines (I/O 1-8, addr 0-7) are conn
 
 ## IC2 / Fast ROM chip (27C322-compatible)
 
-| SVP Pin | Description         | I/O    | Connected to | Target pin    |
+| IC Pin  | Description         | I/O    | Connected to | Target pin    |
 |---------|---------------------|--------|--------------|---------------|
 | 1       | Not connected       | N/A    |              |               |
 | 2       | ROM addr 18         | Input  | IC1/SVP      | 48            |
@@ -239,47 +239,47 @@ Note: Half of the RAM chip's data and address lines (I/O 1-8, addr 0-7) are conn
 
 ## IC3 / TC511664BJ-80 (128KB RAM)
 
-| SVP Pin | Description         | I/O    | Connected to | Target pin    |
+| IC Pin  | Description         | I/O    | Connected to | Target pin    |
 |---------|---------------------|--------|--------------|---------------|
 | 1       | 5V                  | Input  | C15          |               |
-| 2       | RAM I/O 1           | I/O    | IC1/SVP      |               |
-| 3       | RAM I/O 2           | I/O    | IC1/SVP      |               |
-| 4       | RAM I/O 3           | I/O    | IC1/SVP      |               |
-| 5       | RAM I/O 4           | I/O    | IC1/SVP      |               |
-| 6       | RAM I/O 5           | I/O    | IC1/SVP      |               |
-| 7       | RAM I/O 6           | I/O    | IC1/SVP      |               |
-| 8       | RAM I/O 7           | I/O    | IC1/SVP      |               |
-| 9       | RAM I/O 8           | I/O    | IC1/SVP      |               |
+| 2       | RAM I/O 1           | I/O    | IC1/SVP      | 142           |
+| 3       | RAM I/O 2           | I/O    | IC1/SVP      | 140           |
+| 4       | RAM I/O 3           | I/O    | IC1/SVP      | 135           |
+| 5       | RAM I/O 4           | I/O    | IC1/SVP      | 133           |
+| 6       | RAM I/O 5           | I/O    | IC1/SVP      | 131           |
+| 7       | RAM I/O 6           | I/O    | IC1/SVP      | 129           |
+| 8       | RAM I/O 7           | I/O    | IC1/SVP      | 127           |
+| 9       | RAM I/O 8           | I/O    | IC1/SVP      | 125           |
 | 10      | Not connected       | N/A    |              |               |
 | 11      | 5V                  | Input  | C16          |               |
-| 12      | RAM UW#             | Input  |              |               |
-| 13      | RAM LW#             | Input  | IC1/SVP      |               |
-| 14      | RAM RAS#            | Input  | IC1/SVP      |               |
-| 15      | RAM addr 0          | Input  | IC1/SVP      |               |
-| 16      | RAM addr 1          | Input  | IC1/SVP      |               |
-| 17      | RAM addr 2          | Input  | IC1/SVP      |               |
-| 18      | RAM addr 3          | Input  | IC1/SVP      |               |
-| 19      | RAM addr 4          | Input  | IC1/SVP      |               |
+| 12      | RAM UW#             | Input  |              | 122           |
+| 13      | RAM LW#             | Input  | IC1/SVP      | 122           |
+| 14      | RAM RAS#            | Input  | IC1/SVP      | 118           |
+| 15      | RAM addr 0          | Input  | IC1/SVP      | 142           |
+| 16      | RAM addr 1          | Input  | IC1/SVP      | 140           |
+| 17      | RAM addr 2          | Input  | IC1/SVP      | 135           |
+| 18      | RAM addr 3          | Input  | IC1/SVP      | 133           |
+| 19      | RAM addr 4          | Input  | IC1/SVP      | 131           |
 | 20      | 5V                  | Input  | C17          |               |
 | 21      | GND                 | Input  | PCB Plane    |               |
-| 22      | RAM addr 5          | Input  | IC1/SVP      |               |
-| 23      | RAM addr 6          | Input  | IC1/SVP      |               |
-| 24      | RAM addr 7          | Input  | IC1/SVP      |               |
+| 22      | RAM addr 5          | Input  | IC1/SVP      | 129           |
+| 23      | RAM addr 6          | Input  | IC1/SVP      | 127           |
+| 24      | RAM addr 7          | Input  | IC1/SVP      | 125           |
 | 25      | Not connected       | N/A    |              |               |
 | 26      | Not connected       | N/A    |              |               |
 | 27      | Not connected       | N/A    |              |               |
-| 28      | RAM OE#             | Input  | IC1/SVP      |               |
-| 29      | RAM CAS#            | Input  | IC1/SVP      |               |
+| 28      | RAM OE#             | Input  | IC1/SVP      | 123           |
+| 29      | RAM CAS#            | Input  | IC1/SVP      | 119           |
 | 30      | GND                 | Input  | PCB Plane    |               |
 | 31      | Not connected       | N/A    |              |               |
-| 32      | RAM I/O 9           | I/O    | IC1/SVP      |               |
-| 33      | RAM I/O 10          | I/O    | IC1/SVP      |               |
-| 34      | RAM I/O 11          | I/O    | IC1/SVP      |               |
-| 35      | RAM I/O 12          | I/O    | IC1/SVP      |               |
-| 36      | RAM I/O 13          | I/O    | IC1/SVP      |               |
-| 37      | RAM I/O 14          | I/O    | IC1/SVP      |               |
-| 38      | RAM I/O 15          | I/O    | IC1/SVP      |               |
-| 39      | RAM I/O 16          | I/O    | IC1/SVP      |               |
+| 32      | RAM I/O 9           | I/O    | IC1/SVP      | 126           |
+| 33      | RAM I/O 10          | I/O    | IC1/SVP      | 128           |
+| 34      | RAM I/O 11          | I/O    | IC1/SVP      | 130           |
+| 35      | RAM I/O 12          | I/O    | IC1/SVP      | 132           |
+| 36      | RAM I/O 13          | I/O    | IC1/SVP      | 134           |
+| 37      | RAM I/O 14          | I/O    | IC1/SVP      | 136           |
+| 38      | RAM I/O 15          | I/O    | IC1/SVP      | 141           |
+| 39      | RAM I/O 16          | I/O    | IC1/SVP      | 143           |
 | 40      | GND                 | Input  | PCB Plane    |               |
 
 ## IC4/HCT04 
