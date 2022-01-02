@@ -52,7 +52,9 @@ This information is based on following the different traces in the chip from a "
 
 # Other ICs in the board:
 
-## IC4/HCT04 - Inverter gate array (https://pdf1.alldatasheet.com/datasheet-pdf/view/46178/SLS/HCT04.html)
+## IC4/HCT04 
+
+Inverter gate array (https://pdf1.alldatasheet.com/datasheet-pdf/view/46178/SLS/HCT04.html)
 
 | IC Pin  | Description         | I/O    | Connected to | Target pin    |
 |---------|---------------------|--------|--------------|---------------|
@@ -71,7 +73,9 @@ This information is based on following the different traces in the chip from a "
 | 13      | A6                  | Input  | PCB Plane    |               |
 | 14      | VCC                 | Input  | PCB Plane    |               |
 
-## IC5/HCT08 - AND gate array (https://pdf1.alldatasheet.com/datasheet-pdf/view/27977/TI/HCT08.html)
+## IC5/HCT08
+
+AND gate array (https://pdf1.alldatasheet.com/datasheet-pdf/view/27977/TI/HCT08.html)
 
 | IC Pin  | Description         | I/O    | Connected to | Target pin    |
 |---------|---------------------|--------|--------------|---------------|
