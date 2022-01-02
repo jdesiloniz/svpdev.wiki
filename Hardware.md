@@ -26,7 +26,7 @@ This information is based on following the different traces in the chip from a "
 | 18      | ROM addr 17         | Input  | Cart port    | A16           |
 | 19      | ROM CE0             | Input  | Cart port    | B17           |
 | 20      | ROM addr 1          | Input  | Cart port    | A17           |
-| 21      | ????                | Input  | IC5/AND      | 6 - Y2        |
+| 21      | ROM AS latch        | Input  | IC5/AND      | through IC5/6 |
 | 22      | ????                | Input  | IC4/NOT      | 6 - Y3        |
 | 23      | GND                 | Input  | PCB Plane    | C7 / Cart A18 |
 | 24      | 5V                  | Input  | PCB Plane    | C7 / Cart A31 |
@@ -44,7 +44,7 @@ This information is based on following the different traces in the chip from a "
 | 36      | ROM data 5          | I/O    | Cart port    | A25           |
 | 37      | ROM data 12         | I/O    | Cart port    | B25           |
 | 38      | ROM data 2          | I/O    | Cart port    | A26           |
-| 39      | ??????????          | Input  | IC5/AND      | 8 / 3Y        |
+| 39      | ROM ASEL latch      | Input  | IC5/AND      | through IC5/8 |
 | 40      | ROM data 10         | I/O    | Cart port    | A27           |
 | 41      | VRES                | Input  | Cart port    | B27           |
 
