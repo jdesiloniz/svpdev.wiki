@@ -120,8 +120,75 @@ Fun detail: apparently the SVP chip has the ability to put the catridge in Maste
 | 98      | ROM data 11         | Input  | IC2 / ROM    | 22            |
 | 99      | Not connected       | N/A    |              |               |
 | 100     | GND                 | Input  | PCB plane    |               |
+| 101     | PLL #1              | ?????  | R3           |               |
+| 102     | 5V                  | Input  | PCB plane    |               |
+| 103     | PLL #2              | ?????  | R2           |               |
+| 104     | PLL #3              | ?????  | C12          |               |
+| 105     | PLL #4              | ?????  | C12          |               |
+| 106     | PLL #5              | ?????  | R1           |               |
+| 107     | GND                 | Input  | PCB plane    |               |
+| 108     | GND                 | Input  | PCB plane    |               |
+| 109     | 5V                  | Input  | PCB plane    |               |
+| 110     | GND                 | Input  | PCB plane    |               |
+| 111     | GND                 | Input  | PCB plane    |               |
+| 112     | GND                 | Input  | PCB plane    |               |
+| 113     | GND                 | Input  | PCB plane    |               |
+| 114     | GND                 | Input  | PCB plane    |               |
+| 115     | GND                 | Input  | PCB plane    |               |
+| 116     | GND                 | Input  | PCB plane    |               |
+| 117     | GND                 | Input  | PCB plane    |               |
+| 118     | RAM addr 0          | Output | IC3 / RAM    | 14            |
+| 119     | RAM #CAS            | Output | IC3 / RAM    | 29            |
+| 120     | 5V                  | Input  | PCB plane    |               |
 
-(...to be completed)
+PLL pins on the middle of this side are still unknown how they work. The result of the PLL seems to be the output of C12 (connected to either pin 104 or 105).
+
+### Side D (left)
+
+| SVP Pin | Description         | I/O    | Connected to | Target pin    |
+|---------|---------------------|--------|--------------|---------------|
+| 121     | GND                 | Input  | C16/C10      |               |
+| 122     | RAM #LW             | Output | IC3 / RAM    | 13            |
+| 123     | RAM #OE             | Output | IC3 / RAM    | 28            |
+| 124     | Not connected       | N/A    |              |               |
+| 125     | RAM A7 / I/O 8      | I/O    | IC3 / RAM    | 9 / 24        |
+| 126     | RAM I/O 9           | I/O    | IC3 / RAM    | 32            |
+| 127     | RAM A6 / I/O 7      | I/O    | IC3 / RAM    | 8 / 23        |
+| 128     | RAM I/O 10          | I/O    | IC3 / RAM    | 33            |
+| 129     | RAM A5 / I/O 6      | I/O    | IC3 / RAM    | 7 / 22        |
+| 130     | RAM I/O 11          | I/O    | IC3 / RAM    | 34            |
+| 131     | RAM A4 / I/O 5      | I/O    | IC3 / RAM    | 6 / 19        |
+| 132     | RAM I/O 12          | I/O    | IC3 / RAM    | 35            |
+| 133     | RAM A3 / I/O 4      | I/O    | IC3 / RAM    | 5 / 18        |
+| 134     | RAM I/O 13          | I/O    | IC3 / RAM    | 36            |
+| 135     | RAM A2 / I/O 3      | I/O    | IC3 / RAM    | 4 / 17        |
+| 136     | RAM I/O 14          | I/O    | IC3 / RAM    | 37            |
+| 137     | GND                 | Input  | PCB plane    |               |
+| 138     | GND                 | Input  | PCB plane    |               |
+| 139     | 5V                  | Input  | Pin 144/C15  |               |
+| 140     | RAM A1 / I/O 2      | I/O    | IC3 / RAM    | 3 / 16        |
+| 141     | RAM I/O 15          | I/O    | IC3 / RAM    | 38            |
+| 142     | RAM A0 / I/O 1      | I/O    | IC3 / RAM    | 2 / 15        |
+| 143     | RAM I/O 16          | I/O    | IC3 / RAM    | 39            |
+| 144     | 5V                  | Input  | Pin 139/C15  |               |
+| 145     | GND                 | Input  | C19          |               |
+| 146     | Not connected       | N/A    |              |               |
+| 147     | Not connected       | N/A    |              |               |
+| 148     | Not connected       | N/A    |              |               |
+| 149     | Not connected       | N/A    |              |               |
+| 150     | Not connected       | N/A    |              |               |
+| 151     | 5V                  | Input  | C19          |               |
+| 152     | CART data 11        | I/O    | Cart port    | A30           |
+| 153     | CART addr 4         | Input  | Cart port    | B4            |
+| 154     | CART data 3         | I/O    | Cart port    | A29           |
+| 155     | CART addr 10        | Input  | Cart port    | B5            |
+| 156     | CART data 4         | I/O    | Cart port    | A28           |
+| 157     | CART addr 18        | Input  | Cart port    | B6            |
+| 158     | CART data 10        | I/O    | Cart port    | A27           |
+| 159     | CART addr 19        | Input  | Cart port    | B7            |
+| 160     | CART data 2         | I/O    | Cart port    | A26           |
+
+Note: Half of the RAM chip's data and address lines (I/O 1-8, addr 0-7) are connected in pairs to the same pins in SVP, probably as a pin/trace space saving method.
 
 # Other ICs in the board:
 
