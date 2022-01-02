@@ -6,46 +6,46 @@ This information is based on following the different traces in the chip from a "
 
 | SVP Pin | Description         | I/O    | Connected to | Target pin    |
 |---------|---------------------|--------|--------------|---------------|
-| 1       | ROM addr 20         | Input  | Cart port    | B8            |
-| 2       | ROM addr 13         | Input  | Cart port    | A8            |
-| 3       | ROM addr 21         | Input  | Cart port    | B9            |
-| 4       | ROM addr 5          | Input  | Cart port    | A9            |
-| 5       | ROM addr 22         | Input  | Cart port    | B10           |
-| 6       | ROM addr 14         | Input  | Cart port    | A10           |
-| 7       | ROM addr 23         | Input  | Cart port    | B11           |
-| 8       | ROM addr 4          | Input  | Cart port    | A11           |
-| 9       | ROM addr 15         | Input  | Cart port    | A12           |
-| 10      | ROM addr 3          | Input  | Cart port    | A13           |
+| 1       | CART addr 20        | Input  | Cart port    | B8            |
+| 2       | CART addr 13        | Input  | Cart port    | A8            |
+| 3       | CART addr 21        | Input  | Cart port    | B9            |
+| 4       | CART addr 5         | Input  | Cart port    | A9            |
+| 5       | CART addr 22        | Input  | Cart port    | B10           |
+| 6       | CART addr 14        | Input  | Cart port    | A10           |
+| 7       | CART addr 23        | Input  | Cart port    | B11           |
+| 8       | CART addr 4         | Input  | Cart port    | A11           |
+| 9       | CART addr 15        | Input  | Cart port    | A12           |
+| 10      | CART addr 3         | Input  | Cart port    | A13           |
 | 11      | MD HSync/MHS        | Input  | Cart port    | B14           |
-| 12      | ROM addr 16         | Input  | Cart port    | A14           |
+| 12      | CART addr 16        | Input  | Cart port    | A14           |
 | 13      | 5V                  | Input  | PCB Plane    | Pin 151 / C8  |
 | 14      | GND                 | Input  | PCB Plane    |               |
 | 15      | GND                 | Input  | PCB Plane    |               |
-| 16      | ROM addr 2          | Input  | Cart port    | A15           |
-| 17      | ROM CAS0            | Input  | Cart port    | B16           |
-| 18      | ROM addr 17         | Input  | Cart port    | A16           |
-| 19      | ROM CE0             | Input  | Cart port    | B17           |
-| 20      | ROM addr 1          | Input  | Cart port    | A17           |
-| 21      | ROM AS latch        | Input  | IC5/AND      | through IC5/6 |
+| 16      | CART addr 2         | Input  | Cart port    | A15           |
+| 17      | CART CAS0           | Input  | Cart port    | B16           |
+| 18      | CART addr 17        | Input  | Cart port    | A16           |
+| 19      | CART CE0            | Input  | Cart port    | B17           |
+| 20      | CART addr 1         | Input  | Cart port    | A17           |
+| 21      | CART AS latch       | Input  | IC5/AND      | through IC5/6 |
 | 22      | M68K CLK inverted   | Input  | IC4/NOT      | through IC4/6 |
 | 23      | GND                 | Input  | PCB Plane    | C7 / Cart A18 |
 | 24      | 5V                  | Input  | PCB Plane    | C7 / Cart A31 |
 | 25      | 5V                  | Input  | PCB Plane    | C7 / Cart A31 |
-| 26      | ROM data 7          | I/O    | Cart port    | A19           |
-| 27      | ROM data 0          | I/O    | Cart port    | A20           |
-| 28      | ROM DTAK            | Output | Cart port    | B20           |
-| 29      | ROM data 8          | I/O    | Cart port    | A21           |
-| 30      | ROM data 6          | I/O    | Cart port    | A22           |
-| 31      | ROM data 15         | I/O    | Cart port    | B22           |
-| 32      | ROM data 1          | I/O    | Cart port    | A23           |
-| 33      | ROM data 14         | I/O    | Cart port    | B23           |
-| 34      | ROM data 9          | I/O    | Cart port    | A24           |
-| 35      | ROM data 13         | I/O    | Cart port    | B24           |
-| 36      | ROM data 5          | I/O    | Cart port    | A25           |
-| 37      | ROM data 12         | I/O    | Cart port    | B25           |
-| 38      | ROM data 2          | I/O    | Cart port    | A26           |
-| 39      | ROM ASEL latch      | Input  | IC5/AND      | through IC5/8 |
-| 40      | ROM data 10         | I/O    | Cart port    | A27           |
+| 26      | CART data 7         | I/O    | Cart port    | A19           |
+| 27      | CART data 0         | I/O    | Cart port    | A20           |
+| 28      | CART DTAK           | Output | Cart port    | B20           |
+| 29      | CART data 8         | I/O    | Cart port    | A21           |
+| 30      | CART data 6         | I/O    | Cart port    | A22           |
+| 31      | CART data 15        | I/O    | Cart port    | B22           |
+| 32      | CART data 1         | I/O    | Cart port    | A23           |
+| 33      | CART data 14        | I/O    | Cart port    | B23           |
+| 34      | CART data 9         | I/O    | Cart port    | A24           |
+| 35      | CART data 13        | I/O    | Cart port    | B24           |
+| 36      | CART data 5         | I/O    | Cart port    | A25           |
+| 37      | CART data 12        | I/O    | Cart port    | B25           |
+| 38      | CART data 2         | I/O    | Cart port    | A26           |
+| 39      | CART ASEL latch     | Input  | IC5/AND      | through IC5/8 |
+| 40      | CART data 10        | I/O    | Cart port    | A27           |
 | 41      | VRES                | Input  | Cart port    | B27           |
 
 (...to be completed)
@@ -82,17 +82,17 @@ AND gate array (https://pdf1.alldatasheet.com/datasheet-pdf/view/27977/TI/HCT08.
 | IC Pin  | Description         | I/O    | Connected to | Target pin    |
 |---------|---------------------|--------|--------------|---------------|
 | 1       | 1A / 5V             | Input  | PCB Plane    |               |
-| 2       | 1B / ROM AS         | Input  | Cart port    | B18           |
+| 2       | 1B / CART AS        | Input  | Cart port    | B18           |
 | 3       | 1Y                  | Output | R4           |               |
 | 4       | 2A                  | Input  | R4           |               |
-| 5       | 2B / ROM AS         | Input  | Cart port    | B18           |
+| 5       | 2B / CART AS        | Input  | Cart port    | B18           |
 | 6       | 2Y                  | Output | SVP          | 21            |
 | 7       | GND                 | Input  | PCB plane    |               |
 | 8       | 3Y                  | Output | SVP          | 39            |
-| 9       | 3A / ROM ASEL       | Input  | Cart port    | B26           |
+| 9       | 3A / CART ASEL      | Input  | Cart port    | B26           |
 | 10      | 3B                  | Input  | R5           |               |
 | 11      | 4Y                  | Output | R5           |               |
-| 12      | 4A / ROM ASEL       | Input  | Cart port    | B26           |
+| 12      | 4A / CART ASEL      | Input  | Cart port    | B26           |
 | 13      | 4B / VCC            | Input  | PCB Plane    |               |
 | 14      | VCC                 | Input  | PCB Plane    |               |
 
