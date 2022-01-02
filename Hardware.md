@@ -59,18 +59,18 @@ Inverter gate array (https://pdf1.alldatasheet.com/datasheet-pdf/view/46178/SLS/
 | IC Pin  | Description         | I/O    | Connected to | Target pin    |
 |---------|---------------------|--------|--------------|---------------|
 | 1       | A1 / M68K CLK       | Input  | Cart port    | CART B19      |
-| 2       | Y1                  | Output | Cart port    |               |
-| 3       | A2                  | Input  | Cart port    |               |
-| 4       | Y2                  | Output | Cart port    |               |
-| 5       | A3                  | Input  | Cart port    |               |
-| 6       | Y3                  | Output | SVP          | 22            |
+| 2       | Y1 / #M68K CLK      | Output | IC4          | 3             |
+| 3       | A2 / #M68K CLK      | Input  | IC4          |               |
+| 4       | Y2 / M68K CLK       | Output | IC4          | 5             |
+| 5       | A3 / M68K CLK       | Input  | IC4          |               |
+| 6       | Y3 / #M68K CLK      | Output | SVP          | 22            |
 | 7       | GND                 | Input  | PCB plane    |               |
-| 8       | Y4                  | Output | Cart port    |               |
-| 9       | A4                  | Input  | Cart port    |               |
-| 10      | Y5                  | Output | Cart port    |               |
-| 11      | A5                  | Input  | Cart port    |               |
-| 12      | Y6                  | Output | Cart port    |               |
-| 13      | A6                  | Input  | PCB Plane    |               |
+| 8       | Y4                  | Output |              |               |
+| 9       | A4 / GND            | Input  |              |               |
+| 10      | Y5                  | Output |              |               |
+| 11      | A5 / GND            | Input  |              |               |
+| 12      | Y6                  | Output |              |               |
+| 13      | A6 / GND            | Input  |              |               |
 | 14      | VCC                 | Input  | PCB Plane    |               |
 
 Half of the IC is used to delay the M68K clock signal coming from the cart (going through 3 inversions and capacitor C19 (possibly to filter the clock signal too?), finally reaching SVP pin 22 (inverted). The outputs in the other half of the IC are unused.
