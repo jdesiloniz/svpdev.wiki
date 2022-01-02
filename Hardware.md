@@ -27,7 +27,7 @@ This information is based on following the different traces in the chip from a "
 | 19      | ROM CE0             | Input  | Cart port    | B17           |
 | 20      | ROM addr 1          | Input  | Cart port    | A17           |
 | 21      | ROM AS latch        | Input  | IC5/AND      | through IC5/6 |
-| 22      | ????                | Input  | IC4/NOT      | 6 - Y3        |
+| 22      | M68K CLK inverted   | Input  | IC4/NOT      | through IC4/6 |
 | 23      | GND                 | Input  | PCB Plane    | C7 / Cart A18 |
 | 24      | 5V                  | Input  | PCB Plane    | C7 / Cart A31 |
 | 25      | 5V                  | Input  | PCB Plane    | C7 / Cart A31 |
@@ -72,6 +72,8 @@ Inverter gate array (https://pdf1.alldatasheet.com/datasheet-pdf/view/46178/SLS/
 | 12      | Y6                  | Output | Cart port    |               |
 | 13      | A6                  | Input  | PCB Plane    |               |
 | 14      | VCC                 | Input  | PCB Plane    |               |
+
+Half of the IC is used to delay the M68K clock signal coming from the cart (going through 3 inversions and capacitor C19 (possibly to filter the clock signal too?), finally reaching SVP pin 22 (inverted). The outputs in the other half of the IC are unused.
 
 ## IC5/HCT08
 
