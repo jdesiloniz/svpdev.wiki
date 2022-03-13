@@ -58,8 +58,9 @@ The whole process happens as follows:
 infinite_loop_FC00:
             ld pc, 0xFC00              # infinite loop to get stuck after this ROM isn't identified as a valid SVP one.
 
-loc_FC02:   # Not sure if the following two are even real instructions... haven't found a reference call to these anywhere yet:
-            ld -, x                     
+loc_FC02:   # Not sure if the following two are even real instructions... haven't found a reference call to these anywhere yet.
+            # Possibly a ROM version number and checksum?
+            dw 0001                     
             dw 95EF                     # don't know how to translate this instruction, seems close in format to `mod f, ...`
 
 loc_FC04:   # This is the default interrupt handling routine for INT0, INT1 and INT2,
