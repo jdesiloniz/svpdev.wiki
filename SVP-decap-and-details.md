@@ -16,6 +16,10 @@ Internally, the SVP chip was known as **SEGA160FS**, a designator already found 
 
 ![Internal designation](https://raw.githubusercontent.com/jdesiloniz/svpdev/master/img/decap/04_internal_name.jpg)
 
+The SVP also seems to have been manufactured in South Korea.
+
+![South Korea marking](https://raw.githubusercontent.com/jdesiloniz/svpdev/master/img/decap/14_chip_back.jpg)
+
 The chip comes in a TQFP package with 120 pins. Here's a comparison of the size of the internal die compared to the chunky package:
 
 ![Size comparison between die and package](https://raw.githubusercontent.com/jdesiloniz/svpdev/master/img/decap/03_decap_on_chip.jpg)
