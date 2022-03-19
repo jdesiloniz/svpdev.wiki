@@ -88,7 +88,7 @@ Finally, the two internal 256 word RAM blocks (RAM0 and RAM1) can be seen here t
 
 ![Detailed pinout](https://raw.githubusercontent.com/jdesiloniz/svpdev/master/img/decap/06_pinout.jpg)
 
-Richard was kind enough to track down each [individual pin](https://github.com/jdesiloniz/svpdev/wiki/Virtua-Racing-catridge-pinouts-and-layout) to the bounding wires inside the die. More details can be found on [his website](https://www.richis-lab.de/GraKa05.htm). One detail that really called my attention is how there are unknown logic pins in the pinout (pins 109-117, left to 5V and GND in the final version of the cartridge). Being near the area where the SDRAM control pins are, my gut feeling is that these were used to allow for different memory types, or probably for an external RAM emulator during the development process.
+Richard was kind enough to track down each [individual pin](https://github.com/jdesiloniz/svpdev/wiki/Virtua-Racing-catridge-pinouts-and-layout) to the bounding wires inside the die. More details can be found on [his website](https://www.richis-lab.de/GraKa05.htm). One detail that really called my attention is how there are unknown logic pins in the pinout (pins 72,74,75 and pins 109-117, unconnected or left to 5V and GND in the final version of the cartridge). Being near the area where the SDRAM/ROM control pins are, my gut feeling is that these were used to allow for different memory types, or probably for an external RAM emulator during the development process. For the ROM ones, the devkits allowed for SCSI ROM emulation so those might be used for that purpose.
 
 ## Unknowns
 
