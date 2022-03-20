@@ -46,7 +46,7 @@ On the upper center part of the die there's a small area dedicated to generating
 
 The SSP1601 DSP allows users to configure the DSP to run code from either ROM or RAM memories. In the case of the SVP, a 2KB SRAM exists inside the chip being, by far, the widest component inside the chip. Developers can dynamically load routines onto the IRAM which allows the DSP to run code on a quite faster speed than from the external ROM (3x times faster). Virtua Racing does this extensively, both in its [internal ROM](https://github.com/jdesiloniz/svpdev/wiki/Internal-ROM) and its [test routines](https://github.com/jdesiloniz/svpdev/wiki/Virtua-Racing-test-code).
 
-According to Richard, this SRAM occupies such a wide area (and thus makes the chip more expensive) as each individual component uses 6 transistors (compared to just 1 from a mask ROM). Richard also measured, from the pictures he took, this SRAM as being 1KB. But this might be an error on his part, as experimentally the IRAM has a size of 2KB (1 KWord).
+For some reason the IRAM area is less dense than the RAM blocks attached to the DSP. Richard has mentioned this but he's not sure the reason for it.
 
 ### Internal ROM
 
