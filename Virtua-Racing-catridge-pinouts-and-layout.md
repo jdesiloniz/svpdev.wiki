@@ -303,7 +303,7 @@ Inverter gate array (https://pdf1.alldatasheet.com/datasheet-pdf/view/46178/SLS/
 | 13      | A6 / GND            | Input  |              |               |
 | 14      | VCC                 | Input  | PCB Plane    |               |
 
-Half of the IC is used to delay the M68K clock signal coming from the cart (going through 3 inversions and capacitor C19 (possibly to filter the clock signal too?), finally reaching SVP pin 22 (inverted). The outputs in the other half of the IC are unused.
+Half of the IC is used to delay the M68K clock signal coming from the cart (going through 3 inversions and capacitor C19 all the way to the RC circuit on the top, feeding the clock pins in the SVP) finally reaching SVP pin 22 (inverted). It's probably inverted to allow interleaved reads on the external ROM by both the Mega Drive and the SVP, without needing a complicated arbitration mechanism. The outputs in the other half of the IC are unused.
 
 ## IC5/HCT08
 
