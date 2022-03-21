@@ -44,7 +44,7 @@ On the upper center part of the die there's a small area dedicated to generating
 
 ![IRAM detail](https://raw.githubusercontent.com/jdesiloniz/svpdev/master/img/decap/15_iram_detail.jpg)
 
-The SSP1601 DSP allows users to configure the DSP to run code from either ROM or RAM memories. In the case of the SVP, a 2KB SRAM exists inside the chip being, by far, the widest component inside the chip. Developers can dynamically load routines onto the IRAM which allows the DSP to run code on a quite faster speed than from the external ROM (3x times faster). Virtua Racing does this extensively, both in its [internal ROM](https://github.com/jdesiloniz/svpdev/wiki/Internal-ROM) and its [test routines](https://github.com/jdesiloniz/svpdev/wiki/Virtua-Racing-test-code).
+The SSP1601S DSP allows users to configure the DSP to run code from either ROM or RAM memories. In the case of the SVP, a 2KB SRAM exists inside the chip being, by far, the widest component inside the chip. Developers can dynamically load routines onto the IRAM which allows the DSP to run code on a quite faster speed than from the external ROM (3x times faster). Virtua Racing does this extensively, both in its [internal ROM](https://github.com/jdesiloniz/svpdev/wiki/Internal-ROM) and its [test routines](https://github.com/jdesiloniz/svpdev/wiki/Virtua-Racing-test-code).
 
 For some reason the IRAM area is less dense than the RAM blocks attached to the DSP. Richard has mentioned this but he's not sure the reason for it.
 
@@ -56,13 +56,15 @@ As was already found from running code inside the chip in 2021, the SVP has an [
 
 It strikes how small the 2KB ROM is, compared to the aforementioned IRAM. Richard's pictures also allowed to confirm that there's no additional ROM inside the cartridge (that could have been activated with some unknown behavior of the [external registers](https://github.com/jdesiloniz/svpdev/wiki/External-registers-behaviour)).
 
-### SSP1601
+### SSP1601S
 
 ![DSP detail](https://raw.githubusercontent.com/jdesiloniz/svpdev/master/img/decap/09_dsp.jpg)
 
 A higher resolution version of this picture can be found [here](https://raw.githubusercontent.com/jdesiloniz/svpdev/master/img/decap/09_dsp_large.jpg).
 
-Here's the main component of the SVP chip: a version of Samsung's SSP1601. Main areas of interest are its ALU, multiplier and internal RAM blocks.
+Here's the main component of the SVP chip: Samsung's SSP1601S. There was another variant, the SSP1601M, which differs in some areas (e.g.: in some samples found in Samsung's website years ago, interrupt vectors were put at the beginning of ROM space for **M** type DSPs, while the SSP1601S do it at the end of ROM space like it's the case in the SVP).
+
+Main areas of interest are its ALU, multiplier and internal RAM blocks.
 
 ![DSP blocks](https://raw.githubusercontent.com/jdesiloniz/svpdev/master/img/decap/10_dsp_blocks.jpg)
 
