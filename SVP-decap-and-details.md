@@ -62,7 +62,7 @@ It strikes how small the 2KB ROM is, compared to the aforementioned IRAM. Richar
 
 A higher resolution version of this picture can be found [here](https://raw.githubusercontent.com/jdesiloniz/svpdev/master/img/decap/09_dsp_large.jpg).
 
-Here's the main component of the SVP chip: Samsung's SSP1601S. There was another variant, the SSP1601M, which differs in some areas (e.g.: in some samples found in Samsung's website years ago, interrupt vectors were put at the beginning of ROM space for **M** type DSPs, while the SSP1601S do it at the end of ROM space like it's the case in the SVP).
+Here's the main component of the SVP chip: Samsung's SSP1601S. There was another variant, the SSP1601M, which differs in some areas (e.g.: in some samples found in Samsung's website years ago, interrupt vectors were put at the beginning of ROM space for **M** type DSPs, while the SSP1601S do it at the end of ROM space like it's the case in the SVP). SSP1601 stands for "Samsung Signal Processor - 16 bit - DSP core 01".
 
 Main areas of interest are its ALU, multiplier and internal RAM blocks.
 
