@@ -60,8 +60,8 @@ infinite_loop_FC00:
 
 loc_FC02:   # Not sure if the following two are even real instructions... haven't found a reference call to these anywhere yet.
             # Possibly a ROM version number and checksum?
-            dw 0001                     
-            dw 95EF
+            dw 0001                    # equivalent to `ld -, x`
+            dw 95EF                    # equivalent to `mod f, set` 
 
 loc_FC04:   # This is the default interrupt handling routine for INT0, INT1 and INT2,
             # referenced in IRAM 0x3FA, 0x3FC and 0x3FE after bootup.
