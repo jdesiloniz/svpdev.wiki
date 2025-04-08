@@ -133,7 +133,8 @@ loc_FC38:
                                         # According to Notaz's docs, only the two LSBs are used in VR,
                                         # so this might imply the four MSBs also had a function and could be configured
                                         # somewhat by the value inputted in the ROM header (the word after "SV").
-            ld a, ext4                  # read next word from the header - but it doesn't get used after this?
+            
+            ld a, ext4                  # Next word from the header doesn't get used. The following one is the actual address for the SVP entry point.
   
             # Initial values for the registers before jumping to the main code in the software:
             ld a, 0000
