@@ -128,8 +128,11 @@ loc_FC38:
             ld a, x                     # They kept the value of the word after "SV" in the header area in X.
             andi a, 1C00                # mask bits 11, 12, 13
             ori a, E000                 
-            ld ext0, a                  # value E000 seems to end up written in XST_state register, weird 
-                                        # - didn't know you could write into it - is this part of its initialization?
+            ld ext0, a                  # value F000 seems to end up written in XST_state register.
+                                        # This seems to imply that it can be written directly from the DSP side.
+                                        # According to Notaz's docs, only the two LSBs are used in VR,
+                                        # so this might imply the four MSBs also had a function and could be configured
+                                        # somewhat by the value inputted in the ROM header (the word after "SV").
             ld a, ext4                  # read next word from the header - but it doesn't get used after this?
   
             # Initial values for the registers before jumping to the main code in the software:
